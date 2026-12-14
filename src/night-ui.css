@@ -493,3 +493,15 @@
 .paused #settings button{cursor:pointer}
 .paused .night-falloff{display:none}
 .farm-actions #pause-touch{position:absolute;right:80px;bottom:calc(100% + 12px);border-radius:24px;min-width:42px;font-weight:700;color:#ffdb9c}
+dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background:linear-gradient(116deg,#0c1721,#0d3046 66%,#101423);border-color:#467588}
+.boutique header button{margin-left:8px;letter-spacing:normal}
+.boutique section{gap:10px;margin:12px 0 18px}
+.boutique[data-seekers=false] section{grid-template-columns:repeat(5,minmax(0,1fr))}
+.boutique section button:nth-child(4){background:radial-gradient(ellipse,#487eb4,#151933)}
+.boutique section button:nth-child(5){background:radial-gradient(ellipse,#cc5435,#331b39)}
+.boutique section button.wearing{outline:2px solid #ffdc79;outline-offset:1px}
+.boutique .wearing span{background:#83eed0}
+.boutique em{font-size:clamp(12px,1.48vw,19px)}
+.boutique img{height:min(37vh,27vw)}
+.boutique small{display:block;color:#a6c4df}
+@media(max-width:680px){.boutique[data-seekers=false] section,.boutique section{grid-template-columns:repeat(2,minmax(0,1fr))}.boutique header{letter-spacing:0}.boutique header button{font-size:11px}.boutique em{font-size:11px}}

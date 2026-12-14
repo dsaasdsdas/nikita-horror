@@ -12,7 +12,7 @@ import { propCaption } from './prop-labels'
 import * as T from 'three'
 import { attachFarmPlayer, defaultKeys } from './farm-player'
 import { attachNight, farmLayout, hunters } from './night-play'
-import { createHunterModel, createNikita } from './characters'
+import { createHunterModel, createNikita, equipHunters } from './characters'
 import { attachVoice } from './hunter-voices'
 import { createHotbar } from './inventory-ui'
 import { createAudio } from './audio'
@@ -73,7 +73,9 @@ for (const key of Object.keys(defaultKeys) as (keyof typeof defaultKeys)[]) {
 let tokens=Math.floor(clamp(stored.tokens,0,0,99999))
 let completed = Math.floor(clamp(stored.completed, 0, 0, 3))
 const value=(id:string,max:number)=>Math.floor(clamp(stored.wallet?.[id],0,0,max))
-const wallet:Wallet={fat:value('fat',99999),skin:value('skin',3),owned:value('owned',7),seen:value('seen',7),free:value('free',Date.now()+300000)}
+const wallet:Wallet={fat:value('fat',99999),skin:value('skin',5),owned:value('owned',31),worn:value('worn',7),seen:value('seen',7),free:value('free',Date.now()+300000)}
+wallet.worn &= wallet.seen | 4 | (completed>=2?3:completed)
+equipHunters(wallet.worn)
 if(!(wallet.owned&(1<<(wallet.skin-1))))wallet.skin=0
 function bonus(){
  if(tokens>=10&&wallet.free<=Date.now()){tokens-=10;wallet.free=Date.now()+300000}
@@ -325,7 +327,9 @@ function menuPlayback(){
   else menuTrack.pause()
 }
 document.addEventListener('pointerdown',()=>{if(inMenu&&menuTrack.paused)menuPlayback()})
+const clips=new Map<string,HTMLAudioElement>()
 function applyAudioVolumes() {
+  for(const clip of clips.values())clip.volume=settings.effectsOn?settings.effects*settings.volume:0
   menuTrack.volume=settings.music*settings.volume
   menuPlayback()
   gameAudio.setVolumes({
@@ -453,10 +457,10 @@ find('controls-reset').addEventListener('click', () => {
 })
 find('controls-done').addEventListener('click', () => openBriefing())
 
-const storyVoice=attachVoice('Буся',subtitle,()=>settings.effectsOn?settings.effects*settings.volume:0)
+const storyVoice=attachVoice('Буся',subtitle)
 const openShop=boutique(wallet,()=>completed,()=>tokens,save)
 find('shop').onclick=()=>{bonus();save();openShop(false)}
-find('roster').onclick=()=>openShop(true)
+find('roster').onclick=()=>{bonus();save();openShop(true)}
 function runFilm(ending:boolean){
   if(!ending&&introSeen){openBriefing();return}
   if(!ending){introSeen=true;save()}
@@ -775,17 +779,24 @@ async function boot() {
   scene.add(avatar.group)
 
   const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>settings.effectsOn?settings.effects*settings.volume:0)
-  const clips=new Map<string,HTMLAudioElement>()
+  const pausedClips=new Set<HTMLAudioElement>()
   for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase','keeper141','twig',...(level===3?['code312','code123','code231']:[])]){
     clips.set(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
     const input=find<HTMLInputElement>(name+'-file')
     if(!input)continue
     input.onchange=()=>{
       const f=input.files?.[0]
-      if(f)clips.set(name,new Audio(URL.createObjectURL(f)))
+      if(!f)return
+      const old=clips.get(name)
+      if(old){
+        old.pause()
+        pausedClips.delete(old)
+        if(old.src.startsWith('blob:'))URL.revokeObjectURL(old.src)
+      }
+      clips.set(name,new Audio(URL.createObjectURL(f)))
     }
   }
-  const voice = attachVoice(rival.name,subtitle,()=>settings.effectsOn?settings.effects*settings.volume:0)
+  const voice = attachVoice(rival.name,subtitle)
   let lastFlash=-Infinity
   const night = attachNight({kit13,
     scene, camera, blockers, occluders, layout, level, rival,trio,
@@ -807,7 +818,7 @@ async function boot() {
       if(name==='chase'&&!clip.paused)return true
       clip.currentTime=0
       clip.volume=settings.effectsOn?settings.effects*settings.volume:0
-      void clip.play().catch(()=>gameAudio.play('stinger'))
+      void clip.play().catch(error=>{if(error.name!=='AbortError')gameAudio.play('stinger')})
       return true
     },
     sfx: (name, distance, hunter) => gameAudio.play(name, distance, hunter),
@@ -894,9 +905,14 @@ async function boot() {
   function pauseSettings(){
     if(!started||pausedAt||!noteOverlay.hidden||document.querySelector('dialog[open]')||night.finished())return
     pausedAt=performance.now();kit13.stop();player.stop();quit.hidden=false
+    for(const clip of clips.values()){
+      if(!clip.paused&&!clip.ended){pausedClips.add(clip);clip.pause()}
+    }
     root.classList.add('paused');show(form);overlay.scrollTop=0
     resumeNight=()=>{
       const diff=performance.now()-pausedAt
+      for(const clip of pausedClips)void clip.play().catch(error=>console.warn('Не удалось продолжить запись',error))
+      pausedClips.clear()
       night.extendPause(diff);kit13.resume();if(rising)rising+=diff
       resetTiming();pausedAt=0;freeCursor=false;resumeNight=undefined
       overlay.hidden=true;quit.hidden=true;root.classList.remove('paused')

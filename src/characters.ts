@@ -23,8 +23,15 @@ export function createNikita(outfit=0) {
   const group = new T.Group()
   const skin=surface(0xe4ac87), shade=surface(0xb8755b), hair=surface(0xb48548)
   const jacket=surface(0x56565d), seam=surface(0x373740), lining=surface(0xf1e8cf)
-  if(outfit)jacket.color.setHex([0,0x0878d4,0x2dabc6,0x555563][outfit])
+  if(outfit)jacket.color.setHex([0,0x0878d4,0x2dabc6,0x555563,0x151d31,0x962538][outfit])
   const pants=surface(0x191922), shoe=surface(0x10111a), red=surface(0x902d32)
+  const summer=outfit===4||outfit===5
+  if(summer){
+    pants.color.setHex(outfit===4?0xd4dedb:0x202639)
+    shoe.color.setHex(0x152338)
+    red.color.setHex(0xf6f2dd)
+    seam.color.setHex(outfit===4?0x344055:0xf9cf71)
+  }
   function oval(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number){
     const o=part(parent,new T.SphereGeometry(1,12,8),m,x,y,z)
     o.scale.set(w,h,d)
@@ -38,7 +45,17 @@ export function createNikita(outfit=0) {
   torso.add(head);head.position.y=.65
   oval(torso,pants,0,-.045,0,.225,.134,.163)
   oval(torso,jacket,0,.19,0,.266,.364,.194)
-  if(outfit<2){
+  if(summer){
+    const crest=surface(outfit===4?0xa82d3b:0x1b2b47)
+    strip(torso,lining,0,.194,.197,.126,.112,.014)
+    for(let i=-1;i<=1;i++)strip(torso,crest,.037*i,.18,.208,.023,.074,.011)
+    strip(torso,shoe,0,.232,.208,.12,.028,.012)
+    for(let i=-1;i<=1;i++)strip(torso,lining,.034*i,.233,.216,.011,.011,.008)
+    for(const side of [-1,1]){
+      strip(torso,lining,.076*side,.311,.183,.134,.012,.014).rotation.z=side*.16
+      strip(torso,seam,.116*side,.021,.156,.095,.019,.017)
+    }
+  }else if(outfit<2){
   for(let j=0;j<5;j++){
     const r=[.241,.262,.268,.261,.247][j]
     oval(torso,jacket,0,-.044+j*.117,.006,r,.129,r*.77)
@@ -103,7 +120,7 @@ export function createNikita(outfit=0) {
   }
   function limb(side:number,arm:boolean){
     const p=arm?torso:group
-    const base=part(p,new T.CylinderGeometry(arm?.069:.082,arm?.09:.096,arm?.43:.586,10),arm?(outfit>=2?skin:jacket):pants,side*(arm?.276:.11),arm?.391:.648,0)
+    const base=part(p,new T.CylinderGeometry(arm?.069:.082,arm?.09:.096,arm?.43:.586,10),arm?(outfit>=2?skin:jacket):summer?skin:pants,side*(arm?.276:.11),arm?.391:.648,0)
     base.geometry.translate(0,arm?-.18:-.265,0)
     if(arm){
       for(let j=0;j<(outfit>=2?2:5);j++)oval(base,jacket,side*.018,-j*.086,0,.092-j*.004,.099,.106-j*.004)
@@ -112,10 +129,14 @@ export function createNikita(outfit=0) {
       oval(base,skin,-side*.024,-.445,.042,.026,.046,.026)
     }else{
       oval(base,pants,0,-.138,0,.112,.23,.124)
-      oval(base,pants,0,-.442,0,.091,.143,.099)
+      if(summer){
+        part(base,new T.CylinderGeometry(.108,.113,.19,10),pants,0,-.205,0)
+        strip(base,seam,side*.098,-.189,0,.019,.19,.04)
+        oval(base,lining,0,-.485,0,.097,.076,.102)
+      }else oval(base,pants,0,-.442,0,.091,.143,.099)
       oval(base,shoe,0,-.551,.04,.096,.091,.158)
       oval(base,red,0,-.619,.04,.098,.029,.16)
-      for(let i=0;i<3;i++)strip(base,jacket,0,-.479-.011*i,.119+.017*i,.094,.009,.014)
+      for(let i=0;i<3;i++)strip(base,summer?lining:jacket,0,-.479-.011*i,.119+.017*i,.094,.009,.014)
     }
     return base
   }
@@ -154,9 +175,55 @@ function brushedCoat() {
   return coatTexture
 }
 
-export function createHunterModel(kind: 'busya' | 'asya' | 'owl') {
-  if(kind!=='owl')return makePair(kind)
-  return originalOwl('wolf')
+type HunterKind='busya'|'asya'|'owl'
+let equipped=0
+export function equipHunters(mask:number){equipped=mask}
+
+export function createHunterModel(kind:HunterKind,preview=false) {
+  const rig=kind==='owl'?originalOwl('wolf'):makePair(kind)
+  const bit=kind==='busya'?1:kind==='asya'?2:4
+  const body=rig.head.parent!
+  const gear=new T.Group()
+  body.add(gear)
+  gear.position.y=rig.head.position.y-.49
+  const tint=surface(bit===1?0xcc4121:bit===2?0x155f80:0x452a60)
+  const trim=surface(bit===1?0xffdb70:bit===2?0xa5f4ee:0xe9a64a)
+  const black=surface(0x141923)
+  const width=bit===1?.37:bit===2?.31:.29
+  function band(y:number,r:number,h:number,m:T.Material){
+    const mesh=part(gear,new T.CylinderGeometry(r*.96,r,h,12),m,0,y,0)
+    mesh.scale.z=.28/r
+  }
+  band(0,width,.46,tint)
+  band(.207,width+.012,.05,trim)
+  band(-.185,width+.014,.049,black)
+  if(bit===1){
+    for(const side of [-1,1]){
+      part(gear,new T.BoxGeometry(.061,.32,.053),trim,.14*side,.004,.231).rotation.z=-side*.26
+      part(gear,new T.BoxGeometry(.128,.102,.056),black,.134*side,-.11,.249)
+    }
+    part(gear,new T.BoxGeometry(.025,.43,.018),black,0,0,.282)
+  }else if(bit===2){
+    for(const side of [-1,1]){
+      part(gear,new T.BoxGeometry(.069,.34,.036),trim,.102*side,.089,.261).rotation.z=-side*.55
+      part(gear,new T.BoxGeometry(.065,.21,.046),tint,.044*side,-.144,.288).rotation.z=side*.25
+    }
+    part(gear,new T.OctahedronGeometry(.065),black,0,-.041,.304)
+  }else{
+    for(const side of [-1,1]){
+      part(gear,new T.IcosahedronGeometry(.137,0),tint,.265*side,.136,.013)
+      for(let j=0;j<3;j++)part(gear,new T.ConeGeometry(.049,.24,5),trim,side*(.21+j*.056),.226,.036).rotation.z=-side*(.18+j*.38)
+    }
+    part(gear,new T.OctahedronGeometry(.102),trim,0,.025,.291)
+    part(gear,new T.OctahedronGeometry(.059),black,0,.025,.345)
+  }
+  const pose=rig.pose
+  gear.visible=preview||!!(equipped&bit)
+  rig.pose=(time,travel,moving,chasing,searching)=>{
+    gear.visible=preview||!!(equipped&bit)
+    pose(time,travel,moving,chasing,searching)
+  }
+  return rig
 }
 function originalOwl(kind:string){
   const owl=kind==='owl'

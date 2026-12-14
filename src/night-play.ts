@@ -1,3 +1,5 @@
+import {hunters,inView} from './vision'
+export {hunters}
 import {passage,shafts} from './terrain'
 import {dairy} from './beta'
 import {hay} from './hay'
@@ -10,12 +12,6 @@ import { makeNavigation, type Bounds, type WalkSurface } from './night-navigatio
 import { createHunterModel } from './characters'
 
 const alfaParts = ['Рама', 'Двигатель', 'Колёса', 'Руль', 'Бак', 'Свеча зажигания'] as const
-export const hunters = [
-  { kind:'busya',walk:1.55,run:3.42,cone:.38,name: 'Буся', nick: 'ПулиОтБуси', color: 0xa85733, height: 2.2, sight: 13 },
-  { kind:'asya',walk:1.82,run:3.92,cone:.54,name: 'Ася', nick: 'АсяMode1337', color: 0xd1d5d0, height: 1.85, sight: 15 },
-  {kind:'owl',walk:1.22,run:3.62,cone:.1,name:'Пердосрюк',nick:'Лесной волк',color:0x34304a,height:2.08,sight:17},
-] as const
-
 type Point = readonly [number, number, number?]
 export type HidingSpot = { x: number, z: number, y?: number, face?: number, viewYaw?: number, label: string, crate?: boolean }
 export type ExtraEscape = {
@@ -760,9 +756,9 @@ export function attachNight(options: {
     const spotPos = new T.Vector3(spot.x, spot.y ?? 0, spot.z)
     const hunterEye = sight.copy(actor.position)
     hunterEye.y += rival.height * .78
-    const seen = phase === 'playing' &&
-      (brain === 'chase' || (horizontal(actor.position, spotPos)<=16.5 && bodyVisible(hunterEye)&&
-        (feet().x-actor.position.x)*Math.sin(actor.rotation.y)+(feet().z-actor.position.z)*Math.cos(actor.rotation.y)>horizontal(actor.position,feet())*rival.cone))
+    const facing=(entryPoint.x-actor.position.x)*Math.sin(actor.rotation.y)+(entryPoint.z-actor.position.z)*Math.cos(actor.rotation.y)
+    const seen=phase==='playing' && (brain==='chase'||(
+      inView(rival,horizontal(actor.position,entryPoint),facing)&&bodyVisible(hunterEye)))
     if(spot.crate){
       memoryUntil=0;brain='patrol';route=[];nextRoute=0;lastKnown.copy(position(layout.patrol[patrol]))
       for(const a of pack){a.chasing=false;a.until=0;a.next=0}
@@ -1221,7 +1217,7 @@ export function attachNight(options: {
       if(now<a.stun)continue
       const d=horizontal(at,feet())
       const front=(feet().x-at.x)*Math.sin(model.rotation.y)+(feet().z-at.z)*Math.cos(model.rotation.y)
-      const sees=!hiddenAt && d<=16.5 && (front>d*a.spec.cone||a.chasing&&d<2.1)&&bodyVisible(at.clone().setY(1.55))
+      const sees=!hiddenAt && inView(a.spec,d,front,a.chasing)&&bodyVisible(at.clone().setY(1.55))
       if(sees)a.memory=now+3000
       const pursuing=sees||(!hiddenAt&&a.chasing&&now<a.memory)
       if(pursuing!==a.chasing){
@@ -1283,7 +1279,7 @@ export function attachNight(options: {
     delta.subVectors(target, sight)
     const distance = horizontal(target, actor.position)
     const angle = Math.cos(actor.rotation.y) * delta.z + Math.sin(actor.rotation.y) * delta.x
-    const spotted = !hiddenAt && distance<=16.5 && (angle>distance*rival.cone||brain==='chase'&&distance<2.1) && bodyVisible(sight)
+    const spotted = !hiddenAt && inView(rival,distance,angle,brain==='chase') && bodyVisible(sight)
     if (spotted) {
       memoryUntil=now+3000
       if (brain !== 'chase') {

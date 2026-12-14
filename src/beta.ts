@@ -1,21 +1,21 @@
 import * as T from 'three'
-import {createNikita,createHunterModel,type CharacterRig} from './characters'
+import {equipHunters,createNikita,createHunterModel,type CharacterRig} from './characters'
 import {farmBottle} from './bottle'
-export type Wallet={fat:number,free:number,skin:number,owned:number,seen:number}
+export type Wallet={fat:number,free:number,skin:number,owned:number,worn:number,seen:number}
 export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=>void){
  const d=document.createElement('dialog')
  d.className='boutique';document.body.append(d)
- const names=['Полярная ночь','Лагуна','Графит'],cost=[2,1,1]
- const roster=['Буся','Ася','Пердосрюк']
+ const names=['Полярная ночь','Лагуна','Графит','Июль','Закат'],cost=[2,1,1,1,2]
+ const roster=['Буся · Спасатель','Ася · Прилив','Пердосрюк · Затмение']
  let timer=0,mode=false
  const pictures=new Map<number,string>()
  function picture(i:number){
-  const key=i+(mode?4:0)
+  const key=i+(mode?names.length:0)
   if(!pictures.has(key)){
    const r=new T.WebGLRenderer({alpha:true,antialias:true})
    r.setSize(300,360)
    const scene=new T.Scene(),cam=new T.PerspectiveCamera(33,5/6,.1,10)
-   const model=mode?createHunterModel((['busya','asya','owl'] as const)[i]):createNikita(i+1)
+   const model=mode?createHunterModel((['busya','asya','owl'] as const)[i],true):createNikita(i+1)
    scene.add(model.group,new T.HemisphereLight(0xfffaff,0x9393bf,2.4))
    const sun=new T.DirectionalLight(0xffdda2,2.3);sun.position.set(3,5,4);scene.add(sun)
    model.group.rotation.y=-.32
@@ -27,22 +27,32 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
  }
  function draw(){
   const free=w.free>Date.now()
-  d.innerHTML='<header>03:00   /   BETA <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Гардероб')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
-  for(let i=0;i<3;i++){
+  d.innerHTML='<header>NIKITA　 /　 СЕЗОН 16 <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Никита')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
+  const tab=document.createElement('button')
+  tab.textContent=mode?'К Никите':'К искателям'
+  tab.onclick=()=>{mode=!mode;draw()}
+  d.querySelector('header')!.append(tab)
+  d.dataset.seekers=String(mode)
+  for(let i=0;i<(mode?roster:names).length;i++){
    const bit=1<<i
    const own=mode?i===2||progress()>i||!!(w.seen&bit):!!(w.owned&bit)
    const button=document.createElement('button')
    const price=mode?2:cost[i]
-   button.innerHTML=(mode&&!own?'<strong>?</strong>':'<img src="'+picture(i)+'" alt="">')+'<em>'+(mode?own?roster[i]:'Ночь '+(i+1):names[i])+'</em><span>'+(own?mode?'Открыто':w.skin===i+1?'Снять':'Надеть':free?'Бесплатно':price+' ЖТ')+'</span>'
+   const wearing=mode?!!(w.worn&bit):w.skin===i+1
+   button.classList.toggle('wearing',wearing)
+   button.setAttribute('aria-pressed',String(wearing))
+   button.innerHTML='<img src="'+picture(i)+'" alt=""><em>'+(mode?roster[i]:names[i])+'</em><span>'+(own?wearing?'✓ Снять':'Надеть':free?'Бесплатно':'Купить · '+price+' ЖТ')+'</span>'
    button.onclick=()=>{
     if(!own){
-     if(w.free<=Date.now()){
+     if(free&&w.free<=Date.now()){draw();return}
+     if(!free){
       if(w.fat<price){d.querySelector('b')!.textContent='Нужно ещё '+(price-w.fat)+' ЖТ';return}
       w.fat-=price
      }
      if(mode)w.seen|=bit;else w.owned|=bit
     }
-    if(!mode)w.skin=w.skin===i+1?0:i+1
+    if(mode){w.worn^=bit;equipHunters(w.worn)}
+    else w.skin=w.skin===i+1?0:i+1
     save();draw()
    }
    d.querySelector('section')!.append(button)
@@ -53,7 +63,7 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
   if(free){
    const tick=()=>{const t=Math.ceil((w.free-Date.now())/1000);if(t<=0){draw();return}
     d.querySelector('b')!.textContent='Бесплатно ещё '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
-   tick();timer=window.setInterval(tick,1000)
+   timer=window.setInterval(tick,1000);tick()
   }
  }
  d.onclose=()=>window.clearInterval(timer)

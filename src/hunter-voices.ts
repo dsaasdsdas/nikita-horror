@@ -1,13 +1,14 @@
 import {lines} from './dialog'
 export type HunterVoiceEvent = 'patrol' | 'noise' | 'search' | 'spotted' | 'chase' | 'lost' | 'stunned' | 'check' | 'win' | 'escape'
 const events=['patrol','noise','search','spotted','chase','lost','stunned','check','win','escape']
-export function attachVoice(rival:keyof typeof lines, subtitle:HTMLElement, _volume:()=>number){
+export function attachVoice(rival:keyof typeof lines, subtitle:HTMLElement){
   let until=0
   let patrolIndex=Math.floor(Math.random()*8),pickupIndex=0,lastBarn=-Infinity
   function play(name:keyof typeof lines,index:number,force=false){
     if(!force && performance.now()<until-650)return
     until=performance.now()+Math.max(1800,lines[name][index].length*55)
-    subtitle.hidden=true
+    subtitle.textContent=name+' · '+lines[name][index]
+    subtitle.hidden=false
   }
   return {
     say(event:HunterVoiceEvent,name=rival){
