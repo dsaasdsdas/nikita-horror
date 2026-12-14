@@ -1,0 +1,81 @@
+name: Publish Windows v14.1
+on:
+  push:
+    branches: [publish-v14.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d7ab15e65bdaec82ec674c81e507c5910693bf8
+          path: base
+          persist-credentials: false
+      - run: |
+          cat base/part-* > base.zip
+          echo "8f9802fd1fea7c10e9ba58ff985f6d9d3fcaef5b3c6dc3576c630b4eccdebbc4  base.zip" | sha256sum -c -
+          unzip -q base.zip 'Nikita12/*' -x 'Nikita12/resources/*' 'Nikita12/README.txt'
+          mv Nikita12 Nikita14.1
+          unzip -qo patch141.zip
+          test -s Nikita14.1/NIKITA-Admin.exe
+          test -s Nikita14.1/resources/app/game/assets/audio/code312.mp3
+          zip -q -1 -r Nikita-14.1-Admin.zip UPDATE.cmd Nikita14.1
+          unzip -tq Nikita-14.1-Admin.zip
+          sha256sum Nikita-14.1-*.zip
+          gh release create v14.1 Nikita-14.1-Admin.zip Nikita-14.1-Web.zip --target b519922b98353b3616a4bbd424a28167f0950293 --title 'NIKITA HORROR 14.1 · Windows x64 · Admin' --notes 'Распакуй архив целиком. Запусти Nikita14.1\NIKITA-Admin.exe. F8 открывает админку.'
+        env:
+          GH_TOKEN: ${{ github.token }}
+  smoke:
+    needs: publish
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 7
+    steps:
+      - name: Download the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v14.1 --repo dsaasdsdas/nikita-horror -p Nikita-14.1-Admin.zip
+          7z x Nikita-14.1-Admin.zip -y | Out-Null
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Windows startup and the menu
+        run: |
+          $game = Start-Process -FilePath ".\Nikita14.1\NIKITA-Admin.exe" -ArgumentList "--enable-unsafe-swiftshader","--use-angle=swiftshader","--remote-debugging-address=127.0.0.1","--remote-debugging-port=9531" -PassThru
+          Start-Sleep 9
+          $game.Refresh()
+          if ($game.HasExited) { throw "Window closed on startup" }
+          $game | Select-Object ProcessName, Responding, MainWindowTitle
+          @'
+          const wait = n => new Promise(resolve=>setTimeout(resolve,n))
+          async function check(){
+            const tab=(await (await fetch('http://127.0.0.1:9531/json/list')).json()).find(x=>x.type==='page')
+            const ws=new WebSocket(tab.webSocketDebuggerUrl)
+            await new Promise(resolve=>ws.onopen=resolve)
+            let id=0
+            async function ev(expression){
+              return new Promise(resolve=>{
+                ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id===id)resolve(x.result.result.value)}
+                ws.send(JSON.stringify({id:++id,method:"Runtime.evaluate",params:{expression,returnByValue:true}}))
+              })
+            }
+            await ev("document.querySelector('#warning10 button')?.click()")
+            for(let i=0;i<60;i++){
+              await wait(1000)
+              if(await ev("!!document.querySelector('#new-game')?.offsetWidth && !!document.querySelector('#farm-view')?.width")){
+                console.log('WINDOWS MENU OK',await ev('document.body.innerText.slice(0,240)'))
+                ws.close();return
+              }
+            }
+            throw Error(await ev('document.body.innerText.slice(0,240)'))
+          }
+          check().catch(e=>{console.error(e);process.exit(1)})
+          '@ | Set-Content check.cjs
+          node check.cjs
