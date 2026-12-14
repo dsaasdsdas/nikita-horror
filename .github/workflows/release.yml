@@ -1,0 +1,20 @@
+name: Publish Windows v11
+on:
+  push:
+    branches: [publish-v11]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish ZIP'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cat part-* > Nikita-11-Admin.zip
+          echo "3e550f8dff9d8222563360324ffef2cf53b72c61c215c801645f1c364baaf1ca  Nikita-11-Admin.zip" | sha256sum -c -
+          gh release create v11 Nikita-11-Admin.zip Nikita-11-Web.zip --target bd9d22025158ee59328b7b3fd91eb6fb66b5ea9f --title "NIKITA HORROR 11 · Windows x64 · Admin" --notes 'Распакуйте архив полностью. Запустите Nikita11\NIKITA-Admin.exe. F8 открывает админку, F11 переключает полный экран.'
+        env:
+          GH_TOKEN: ${{ github.token }}
