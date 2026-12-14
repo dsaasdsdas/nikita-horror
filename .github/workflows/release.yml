@@ -1,0 +1,32 @@
+name: Publish Windows v13
+on:
+  push:
+    branches: [publish-v13]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d7ab15e65bdaec82ec674c81e507c5910693bf8
+          path: base
+          persist-credentials: false
+      - run: |
+          cat base/part-* > base.zip
+          echo "8f9802fd1fea7c10e9ba58ff985f6d9d3fcaef5b3c6dc3576c630b4eccdebbc4  base.zip" | sha256sum -c -
+          unzip -q base.zip 'Nikita12/*' -x 'Nikita12/resources/*' 'Nikita12/README.txt'
+          mv Nikita12 Nikita13
+          unzip -qo patch13.zip
+          test -s Nikita13/NIKITA-Admin.exe
+          test -s Nikita13/resources/app/game/assets/audio/keeper.mp3
+          zip -q -1 -r Nikita-13-Admin.zip UPDATE.cmd Nikita13
+          unzip -tq Nikita-13-Admin.zip
+          sha256sum Nikita-13-*.zip
+          gh release create v13 Nikita-13-Admin.zip Nikita-13-Web.zip --target f5c8f8766a361c2a1e74bc1ba8ce5a13e9f97294 --title 'NIKITA HORROR 13 · Windows x64 · Admin' --notes 'Распакуй архив целиком. Запусти Nikita13\NIKITA-Admin.exe. F8 открывает админку.'
+        env:
+          GH_TOKEN: ${{ github.token }}
