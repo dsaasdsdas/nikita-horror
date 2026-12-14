@@ -1,3 +1,7 @@
 node_modules
 dist
 dist-admin
+
+android/.gradle
+android/app/build
+android/app/src/main/assets/*

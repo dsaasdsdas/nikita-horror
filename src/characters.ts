@@ -156,7 +156,7 @@ function brushedCoat() {
 
 export function createHunterModel(kind: 'busya' | 'asya' | 'owl') {
   if(kind!=='owl')return makePair(kind)
-  return originalOwl(kind)
+  return originalOwl('wolf')
 }
 function originalOwl(kind:string){
   const owl=kind==='owl'
@@ -164,9 +164,9 @@ function originalOwl(kind:string){
   const group = new T.Group()
   const height = owl ? 2.35 : dog ? 2.5 : 2.1
   group.scale.setScalar(height / 2.2)
-  const fur = new T.MeshStandardMaterial({ color: owl ? 0x34304a : dog ? 0xa85733 : 0xd9dcd6, roughness: .92 })
+  const fur = new T.MeshStandardMaterial({ color: owl ? 0x34304a : dog ? 0xa85733 : 0x555f69, roughness: .92 })
   fur.map = brushedCoat()
-  const furLight = new T.MeshStandardMaterial({ color: owl ? 0xb99674 : dog ? 0xc47a4e : 0xe8eae4, roughness: .95 })
+  const furLight = new T.MeshStandardMaterial({ color: owl ? 0xb99674 : dog ? 0xc47a4e : 0xa9a59a, roughness: .95 })
   const cloth = new T.MeshStandardMaterial({ color: dog ? 0x4d3426 : 0x5c6470, roughness: .95 })
   const eye = new T.MeshStandardMaterial({ color: 0xebb76e, emissive: 0x9a4c13, emissiveIntensity: .6 })
   const steel = new T.MeshStandardMaterial({ color: 0x777d78, metalness: .65, roughness: .38 })
@@ -184,7 +184,7 @@ function originalOwl(kind:string){
   const skull = part(head, new T.SphereGeometry(.25, 14, 10), fur, 0, 0, 0)
   skull.scale.set(1, .96, .96)
   const muzzle = part(head, new T.SphereGeometry(.13, 10, 8), furLight, 0, -.09, .2)
-  muzzle.scale.set(1, .72, dog ? 1.35 : .72)
+  muzzle.scale.set(1, .72, dog ? 1.35 : 1.65)
   part(head, new T.SphereGeometry(.028, 6, 5), surface(0x211f1c, .3), 0, -.06, .3)
   group.name = 'hunter:' + kind
   const shadow = surface(dog ? 0x4c261c : 0x696977)
@@ -239,7 +239,7 @@ function originalOwl(kind:string){
     ? new T.CapsuleGeometry(.05, .42, 3, 8)
     : new T.CapsuleGeometry(.035, .55, 3, 8), fur, 0, .62, -.3)
   tail.rotation.x = dog ? -.9 : -.65
-  if (!dog && !owl) {
+  if (!dog && !owl && kind!=='wolf') {
     for (const side of [-1, 1]) {
       for (const tilt of [-.12, 0, .12]) {
         const whisker = part(head, new T.CylinderGeometry(.003, .003, .19, 4), furLight, side * .12, -.075, .24)

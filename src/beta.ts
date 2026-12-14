@@ -6,7 +6,7 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
  const d=document.createElement('dialog')
  d.className='boutique';document.body.append(d)
  const names=['Полярная ночь','Лагуна','Графит'],cost=[2,1,1]
- const roster=['Буся','Ася','Резерв']
+ const roster=['Буся','Ася','Пердосрюк']
  let timer=0,mode=false
  const pictures=new Map<number,string>()
  function picture(i:number){
@@ -30,9 +30,8 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
   d.innerHTML='<header>03:00   /   BETA <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Гардероб')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
   for(let i=0;i<3;i++){
    const bit=1<<i
-   const own=mode?progress()>i||!!(w.seen&bit):!!(w.owned&bit)
+   const own=mode?i===2||progress()>i||!!(w.seen&bit):!!(w.owned&bit)
    const button=document.createElement('button')
-   if(mode&&i===2){button.disabled=true;button.innerHTML='<strong>?</strong><em>Резерв</em>';d.querySelector('section')!.append(button);continue}
    const price=mode?2:cost[i]
    button.innerHTML=(mode&&!own?'<strong>?</strong>':'<img src="'+picture(i)+'" alt="">')+'<em>'+(mode?own?roster[i]:'Ночь '+(i+1):names[i])+'</em><span>'+(own?mode?'Открыто':w.skin===i+1?'Снять':'Надеть':free?'Бесплатно':price+' ЖТ')+'</span>'
    button.onclick=()=>{

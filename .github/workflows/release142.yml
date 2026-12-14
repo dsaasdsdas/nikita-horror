@@ -1,0 +1,46 @@
+name: Build Windows and Android 14.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release142.yml']
+permissions:
+  contents: write
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: |
+          cp -r dist/. android/app/src/main/assets/
+          gradle -p android assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk Nikita-14.2-Android.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify Nikita-14.2-Android.apk
+      - name: Package Windows and web
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v14.1 -p Nikita-14.1-Admin.zip
+          unzip -q Nikita-14.1-Admin.zip
+          mv Nikita14.1 Nikita14.2
+          rm -rf Nikita14.2/resources/app/game
+          VITE_ADMIN=1 npm run build -- --outDir dist-admin
+          cp -r dist-admin Nikita14.2/resources/app/game
+          cp desktop/main.cjs desktop/package.json Nikita14.2/resources/app/
+          cp desktop/README.txt Nikita14.2/
+          cp desktop/UPDATE.cmd .
+          zip -q -1 -r Nikita-14.2-Windows.zip Nikita14.2 UPDATE.cmd
+          (cd dist && zip -qr ../Nikita-14.2-Web.zip .)
+          unzip -tq Nikita-14.2-Windows.zip
+          gh release create v14.2 Nikita-14.2-Windows.zip Nikita-14.2-Android.apk Nikita-14.2-Web.zip --target "$GITHUB_SHA" --title 'NIKITA HORROR 14.2 · Windows / Android' --notes 'Windows: распакуй весь ZIP и запусти Nikita14.2/NIKITA-Admin.exe. Android: установи APK. iPhone: веб-приложение через Safari, Поделиться → На экран Домой. APK подписан тестовым ключом, для обновления будущих APK может потребоваться переустановка.'

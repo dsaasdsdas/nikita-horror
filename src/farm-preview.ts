@@ -1,4 +1,4 @@
-import {showcase,displays} from './showcase'
+import {displays} from './showcase'
 import {fieldKit} from './echo13'
 import {createRadio} from './radio'
 import {forestView,prepareView} from "./render-budget"
@@ -89,13 +89,13 @@ const maxUnlocked = Math.min(completed + 1, 3)
 function readChoice(){
   try{
     const id=sessionStorage.getItem('cycle-choice')
-    return id&&['0','1','all'].includes(id)?id:null
+    return id&&['0','1','2','random','all'].includes(id)?id:null
   }catch{return null}
 }
 const loopChoice=completed>=2?readChoice():null
 const level = loopChoice?4:currentNight
 const trio=loopChoice==='all'
-const rival=hunters[level===4?Math.floor(clamp(Number(loopChoice),0,0,1)):level===3?0:level-1]
+const rival=hunters[level===4?(loopChoice==='random'?Math.floor(Math.random()*3):Math.floor(clamp(Number(loopChoice),0,0,2))):level===3?0:level-1]
 let movie:{start:number,draw:ReturnType<typeof film>,ending:boolean}|undefined
 document.title = 'Ночь ' + level + ' · ' + names[level - 1]
 const controls = Object.entries({
@@ -182,7 +182,7 @@ root.innerHTML = `
         <a class="telegram" href="https://t.me/boshda" target="_blank" rel="noopener noreferrer" aria-label="Telegram автора"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.3 2.9 10.5c-1 .4-1 1 .1 1.3l4.8 1.5 1.8 5.5c.2.7.4.9 1 .4l2.7-2.6 5.3 3.9c1 .5 1.7.2 1.9-.9l3.4-15.2c.2-1-.4-1.5-1.2-1.1ZM9.7 13.9l9.3-5.9-7.6 6.9-.3 3.1-1.4-4.1Z"/></svg></a>
       </div>
       <div id="loop" hidden><h2>День сурка</h2><p>03:00 · Магнуз снова открыт. Кто выйдет на смену?</p>
-        <div class="night-menu">${[...hunters.slice(0,2).map(h=>h.name),'Обе'].map((n,i)=>'<button data-cycle="'+i+'">'+n+'</button>').join('')}
+        <div class="night-menu">${[...hunters.map(h=>h.name),'Случайный','Буся и Ася'].map((n,i)=>'<button data-cycle="'+i+'">'+n+'</button>').join('')}
         <button id="loop-back">В меню</button></div></div>
       <div id="story" hidden></div>
       <div id="controls-screen" hidden>
@@ -210,7 +210,7 @@ root.innerHTML = `
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
             'Слева от старта дом с зелёным крестом. Вход со стороны моря, за чертой безопасно. Ася туда не входит. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
-            'Пеленгатор на полке у первого указателя. Введи цифры с кассеты на панели рядом с люком. Забери катушку за дверью. Вставь её в приёмник у вышки, выставь 92 МГц. Передай сигнал из сторожки. Подними шлагбаум и пройди за него. В сам бункер можно спуститься отдельно.',
+            '1. От места появления иди налево к зелёной машине. 2. Открой багажник и включи магнитофон. Запомни три цифры. 3. Найди люк Б-17. На стене рядом нажми кнопки с этими цифрами по порядку. 4. Возьми катушку за открытой дверью. 5. Справа от главной тропы найди высокую деревянную вышку. Вставь катушку в приёмник под ней. Нажми действие ещё четыре раза, пока не будет 92 МГц. 6. Пройди в домик за вышкой и включи рацию на столе. 7. Вернись на главную тропу и иди к шлагбауму. Нажми кнопку на правом столбике, дождись подъёма и пройди вперёд. Это выход. Бункер исследовать необязательно.',
             'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
         <p id="control-hint"  class="farm-keyboard"></p>
@@ -487,7 +487,7 @@ find('cycle').onclick=()=>{
 }
 find('loop-back').onclick=()=>{sessionStorage.removeItem('cycle-choice');location.reload()}
 for(const button of root.querySelectorAll<HTMLButtonElement>('[data-cycle]'))button.onclick=()=>{
-  sessionStorage.setItem('cycle-choice',button.dataset.cycle==='2'?'all':button.dataset.cycle!)
+  sessionStorage.setItem('cycle-choice',button.dataset.cycle==='4'?'all':button.dataset.cycle==='3'?'random':button.dataset.cycle!)
   sessionStorage.setItem('nikita-auto-brief','1')
   location.reload()
 }
@@ -1134,7 +1134,6 @@ async function boot() {
 
   let caption: ReturnType<typeof propCaption> | undefined
   let adaptiveScale=1
-  const backdrop=showcase(scene,level,()=>wallet.skin)
   const mannequins=level===4?displays(scene,camera,blockers):undefined
   let lastMenuDraw=-Infinity
   function frame(now: number) {
@@ -1152,13 +1151,6 @@ async function boot() {
     if(!started&&overlay.hidden)return
     if(!started&&now-lastMenuDraw<66)return
     if(!started)lastMenuDraw=now
-    if(!started&&(!menu.hidden||!loop.hidden)){
-      farm?.animateHerd(now*.001)
-      layout.tide?.(now*.001,'',0,0)
-      layout.relay?.tick(.066,player.feet(),()=>{})
-      backdrop(renderer,camera.aspect,now*.001)
-      return
-    }
     if (started) {
       const dt = Math.min(elapsed / 1000, .05)
       farm?.animateHerd(now * .001)
@@ -1309,3 +1301,5 @@ void boot().catch(error => {
   root.replaceChildren(notice)
   console.error(error)
 })
+
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{});

@@ -13,7 +13,7 @@ const alfaParts = ['Рама', 'Двигатель', 'Колёса', 'Руль',
 export const hunters = [
   { kind:'busya',walk:1.55,run:3.42,cone:.38,name: 'Буся', nick: 'ПулиОтБуси', color: 0xa85733, height: 2.2, sight: 13 },
   { kind:'asya',walk:1.82,run:3.92,cone:.54,name: 'Ася', nick: 'АсяMode1337', color: 0xd1d5d0, height: 1.85, sight: 15 },
-  {kind:'owl',walk:1.22,run:3.62,cone:.1,name:'Филин',nick:'Смотритель',color:0x34304a,height:2.08,sight:17},
+  {kind:'owl',walk:1.22,run:3.62,cone:.1,name:'Пердосрюк',nick:'Лесной волк',color:0x34304a,height:2.08,sight:17},
 ] as const
 
 type Point = readonly [number, number, number?]
@@ -1225,7 +1225,7 @@ export function attachNight(options: {
       if(sees)a.memory=now+3000
       const pursuing=sees||(!hiddenAt&&a.chasing&&now<a.memory)
       if(pursuing!==a.chasing){
-        if(sees&&a.spec.kind!=='owl'&&Math.random()<.8)options.custom?.('chase')
+        if(sees&&Math.random()<.8)options.custom?.('chase')
         options.voice?.say(sees?'spotted':'lost',a.spec.name)
         if(sees){options.sfx?.('stinger');options.scare?.()}
         a.next=0;a.chasing=pursuing
@@ -1290,7 +1290,7 @@ export function attachNight(options: {
         nextCall=now+3200
         playSound(116, .25)
         options.scare?.()
-        if(rival.kind!=='owl'&&Math.random()<.8)options.custom?.('chase')
+        if(Math.random()<.8)options.custom?.('chase')
         options.voice?.say('spotted')
         options.sfx?.('stinger')
         nextRoute = 0
