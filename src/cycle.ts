@@ -102,24 +102,32 @@ export function film(ending:boolean,sound:(id:string)=>void,say:(id:number)=>voi
     cube(14,3.95-j*.49,-1.98,9,.03,.06,0x25343c)
   }
   cube(0,2,-4,11,4,4,0x47535c)
-  for(const x of [-3,0,3]){
-    cube(x,1.4,-1.96,2.83,2.8,.08,0x50898a,true)
-    for(let i=0;i<3;i++)cube(x,.55+i*.72,-1.87,2.85,.075,.08,0x262b30)
+  cube(0,1.39,-1.96,2.62,2.8,.07,0x0d1318)
+  for(const side of [-1,1]){
+    for(let j=0;j<3;j++){
+      const x=side*(1.97+1.37*j)
+      cube(x,1.51,-1.89,1.32,2.44,.14,0x193741)
+      cube(x,.32,-1.73,1.38,.64,.34,0x422321)
+      cube(x+.68*side,1.55,-1.75,.09,2.9,.18,0x13181c)
+      for(let i=0;i<2;i++){
+        cube(x,.81+i*.75,-1.76,1.31,.07,.19,0x191816)
+        for(let k=0;k<5;k++)cube(x-.5+k*.24,1+i*.75,-1.77,.16,.29+.08*(k%2),.12,[0x89523e,0x44503e,0xab844b][(j+k+i)%3])
+      }
+    }
+    cube(side*1.35,1.45,-1.73,.14,2.9,.24,0x191413)
   }
-  for(let i=-5;i<=5;i++){
-    cube(i,.29,-1.76,.97,.56,.14,0x253436)
-    if(i!==0)cube(i,2.65,-1.78,.76,.045,.18,0xffdb94,true)
-  }
+  cube(0,2.9,-1.6,11.1,.19,.85,0x833323)
+  cube(0,3.47,-1.93,5.25,1.06,.16,0x201c1a)
   const doors=[-1,1].map(side=>{
     const d=cube(side*.64,1.39,-1.64,1.27,2.78,.13,0x20363d)
-    d.add(new T.Mesh(new T.BoxGeometry(1.13,2.53,.145),new T.MeshStandardMaterial({color:0x67969d,emissive:0x244444})))
+    d.add(new T.Mesh(new T.BoxGeometry(1.13,2.53,.145),new T.MeshStandardMaterial({color:0x274448,emissive:0x0c1819})))
     return d
   })
   for(const x of [-6.4,6.4]){
     for(let i=0;i<4;i++)cube(x,1.5,-4-i*2.7,1.9,3+i,2,0x1d2b37)
     cube(x*.81,1.5,-1.49,.18,3,.18,0x89332c)
   }
-  sign(scene,'М А Г Н У З',0,3.45,-1.84,5,'#ff7950')
+  sign(scene,'М А Г Н У З',0,3.45,-1.83,5,'#ff7950')
   for(let i=-5;i<=5;i++)cube(i,.012,4,.57,.02,2.6,0xa9a89a)
   for(const x of [-5,5]){
     cube(x,2,2,.09,4,.09,0x161b22);cube(x,4,2,.44,.28,.44,0xffb956,true)

@@ -32,6 +32,7 @@ export function equipment(scene:T.Scene,boxes:T.Box3[],level:number){
   part(key,gold,.209,-.045,0,.033,.068,.045)
   part(key,steel,-.14,0,0,.13,.19,.04)
   item.visible=false
+  if(level===1)item.name='bowView'
   if(level===1){
     const oak=new T.MeshStandardMaterial({color:0x874329})
     const strip=new T.MeshStandardMaterial({color:0xe9b059})

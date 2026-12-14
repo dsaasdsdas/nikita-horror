@@ -260,7 +260,7 @@ export function attachFarmPlayer(
     if (stamina > 22) sprintLocked = false
     const running = wantsSprint && moving && !low && !sprintLocked
     if (running) {
-      stamina = floor< -2?100:Math.max(0, stamina - dt * 24)
+      stamina = floor< -2?100:Math.max(0, stamina - dt * 16)
       regenDelay = .85
     } else {
       regenDelay -= dt

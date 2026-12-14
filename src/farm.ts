@@ -152,7 +152,7 @@ export function createFarm() {
   for (const x of [-7.27, -6.93, -6.59]) block(x, -7.6, .055, .05, .58, metal, .13)
 
   // Living quarters interior behind the porch window. Keep the doorway corridor clear.
-  block(-8.1,4.55,.95,.5,.46,fabric,0,true)
+
   for(const z of [1.73,2.1,2.47])block(-7.75,z,.06,.24,.07,metal,.78)
   block(-10.42, 5.24, 1.03, .12, .84, trim, 1.12)
   block(-10.42, 5.32, .88, .06, .69, glass, 1.2)
@@ -638,11 +638,16 @@ export function createFarm() {
   }
   for(const side of [-1,1])block(-16.8+side*1.45,8.4,3.15,5.4,.14,metal,3.18).rotation.z=-side*.26
   for(const z of [6.32,8.4,10.43])block(-16.8,z,5.6,.16,.17,trim,2.76)
-  block(-18.67,9.43,1.25,1.02,.62,metal,0,true)
+
   block(-15.85,7.1,1.14,.66,.8,timber,0,true)
   for(const x of [-19.34,-14.26])for(let j=0;j<12;j++)block(x,6.35+j*.36,.08,.032,2.73,trim)
-  block(-15.23,9.03,1.32,.14,1.94,timber,0,true)
-  for(const y of [.15,1.7])block(-15.23,9.03,1.36,.19,.09,trim,y)
+  block(-15.23,9.87,1.36,.88,2.1,trim,0,true)
+  for(const s of [-1,1]){
+    block(-15.23+s*.33,9.4,.63,.075,1.99,timber,.05)
+    block(-15.23+s*.09,9.34,.04,.055,.27,metal,.87)
+    for(let i=0;i<5;i++)block(-15.23+s*.33,9.34,.42,.045,.04,trim,1.41+i*.09)
+  }
+  block(-15.23,9.86,1.46,1,.09,trim,2.09)
   const workLight=new T.PointLight(0xffbf79,6,6)
   workLight.position.set(-15.85,1.42,7.1)
   scene.add(workLight)

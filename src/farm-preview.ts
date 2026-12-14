@@ -45,6 +45,7 @@ function readSave() {
   catch { return {} }
 }
 const stored = readSave()
+let introSeen=!!stored.introSeen
 const clamp = (value: unknown, fallback: number, low: number, high: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback
 const settings = {
@@ -103,7 +104,7 @@ const controls = Object.entries({
 function save() {
   try {
     const payload=JSON.stringify({
-      ...settings, completed, wallet, currentNight,
+      ...settings, introSeen, completed, wallet, currentNight,
       notes: notesFound.flatMap((found, index) => found ? [index] : []),
       perfect: perfectNights, tokens,
     })
@@ -247,6 +248,7 @@ root.innerHTML = `
           ${controls.map(([key, label]) => '<label>' + label + '<button type="button" data-bind="' + key + '"></button></label>').join('')}
         </fieldset>
         <button type="submit">Готово</button>
+        <button type="button" id="quit-night" hidden>Выйти в меню</button>
       </form>
     </section>
   </div>
@@ -310,7 +312,17 @@ let canStart = false
 let applyProfile = () => {}
 menuProfile.value = settings.profile
 const gameAudio = createAudio()
+const menuTrack=new Audio(import.meta.env.BASE_URL+'assets/audio/menu.mp3')
+menuTrack.loop=true
+let inMenu=false
+function menuPlayback(){
+  if(inMenu&&settings.musicOn)void menuTrack.play().catch(()=>{})
+  else menuTrack.pause()
+}
+document.addEventListener('pointerdown',()=>{if(inMenu&&menuTrack.paused)menuPlayback()})
 function applyAudioVolumes() {
+  menuTrack.volume=settings.music*settings.volume
+  menuPlayback()
   gameAudio.setVolumes({
     master: settings.volume,
     music: settings.musicOn ? settings.music : 0,
@@ -348,6 +360,8 @@ find('items').onclick=()=>{
 }
 find('leave-items').onclick=()=>show(menu)
 function show(panel: HTMLElement) {
+  inMenu=panel===menu||(inMenu&&[loop,form,collection].includes(panel))
+  menuPlayback()
   for (const candidate of [collection, menu, loop, story, controlsPanel, briefing, result, form]) candidate.hidden = candidate !== panel
   title.hidden = description.hidden = panel !== menu
   overlay.classList.toggle('is-menu', panel === menu)
@@ -408,7 +422,7 @@ window.addEventListener('keydown', event => {
   if (!pendingBinding || (form.hidden && controlsPanel.hidden) || event.repeat) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (!/^(KeyQ|Digit[123]|Numpad[123])$/.test(event.code) && event.code !== 'Escape' && event.code !== 'Tab' && event.code !== 'Unidentified') {
+  if (!/^(KeyQ|Digit[123]|Numpad[123])$/.test(event.code) && event.code !== 'F2' && event.code !== 'Escape' && event.code !== 'Tab' && event.code !== 'Unidentified') {
     const previous = settings.keys[pendingBinding]
     const duplicate = controls.find(([key]) => key !== pendingBinding && settings.keys[key] === event.code)
     if (duplicate) settings.keys[duplicate[0]] = previous
@@ -418,10 +432,12 @@ window.addEventListener('keydown', event => {
   pendingBinding = undefined
   refreshBindings()
 }, true)
+let resumeNight:(()=>void)|undefined
 form.addEventListener('submit', event => {
   event.preventDefault()
   pendingBinding = undefined
   refreshBindings()
+  if(resumeNight){resumeNight();return}
   show(menu)
 })
 find('open-settings').addEventListener('click', () => show(form))
@@ -437,6 +453,8 @@ const openShop=boutique(wallet,()=>completed,()=>tokens,save)
 find('shop').onclick=()=>{bonus();save();openShop(false)}
 find('roster').onclick=()=>openShop(true)
 function runFilm(ending:boolean){
+  if(!ending&&introSeen){openBriefing();return}
+  if(!ending){introSeen=true;save()}
   show(story)
   story.hidden=ending
   finaleOverlay.hidden=!ending
@@ -670,7 +688,7 @@ async function boot() {
 
   function finish(win: boolean, message: string, skipped = false) {
     clips.get('asya')?.pause()
-    radio.stop();clips.get('milk')?.pause();clips.get('goat')?.pause()
+    radio.stop();for(const [id,s] of clips)if(id!=='loss')s.pause()
     root.classList.remove('spent','at-sea','is-hidden')
     started = false
     player.stop()
@@ -720,6 +738,7 @@ async function boot() {
       if(win&&level===2){location.href=location.pathname;return}
       if(level===4){show(loop);return}
       if (win) completed = Math.min(3, Math.max(completed, level))
+      if(!win&&level===1){introSeen=true;sessionStorage.setItem('retry11','1')}
       currentNight = win ? Math.min(level + 1, 2) : level
       save()
       sessionStorage.setItem('nikita-auto-brief', '1')
@@ -743,7 +762,7 @@ async function boot() {
 
   const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>settings.effectsOn?settings.effects*settings.volume:0)
   const clips=new Map<string,HTMLAudioElement>()
-  for(const name of ['asya','loss','goat','milk']){
+  for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase']){
     clips.set(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
     const input=find<HTMLInputElement>(name+'-file')
     if(!input)continue
@@ -769,6 +788,7 @@ async function boot() {
       const clip=clips.get(name)
       if(!clip)return false
       if(name==='loss')clips.get('asya')?.pause()
+      if(name==='chase'&&!clip.paused)return true
       clip.currentTime=0
       clip.volume=settings.effectsOn?settings.effects*settings.volume:0
       void clip.play().catch(()=>gameAudio.play('stinger'))
@@ -793,7 +813,7 @@ async function boot() {
   })
   let restoreMouse=false
   function interact() {
-    if (!started||rising||!noteOverlay.hidden) return
+    if (!started||pausedAt||rising||!noteOverlay.hidden) return
     const action = night.action()
     if (action) {
       const wasHidden=night.hud().hidden
@@ -846,6 +866,36 @@ async function boot() {
       feedback.hidden = false
       window.setTimeout(() => { if (feedback.textContent?.startsWith('Вид от')) feedback.hidden = true }, 1400)
     },
+  })
+  let pausedAt=0,freeCursor=false,locked=false
+  const quit=find('quit-night')
+  quit.onclick=()=>{save();sessionStorage.removeItem('cycle-choice');location.href=location.pathname}
+  function pauseSettings(){
+    if(!started||pausedAt||!noteOverlay.hidden||document.querySelector('dialog[open]')||night.finished())return
+    pausedAt=performance.now();player.stop();quit.hidden=false
+    root.classList.add('paused');show(form);overlay.scrollTop=0
+    resumeNight=()=>{
+      const diff=performance.now()-pausedAt
+      night.extendPause(diff);if(rising)rising+=diff
+      pausedAt=0;freeCursor=false;resumeNight=undefined
+      overlay.hidden=true;quit.hidden=true;root.classList.remove('paused')
+      player.start(!coarse)
+    }
+  }
+  window.addEventListener('keydown',e=>{
+    if(!started||e.repeat||document.querySelector('dialog[open]')||!noteOverlay.hidden)return
+    if(e.code==='Escape'){
+      e.preventDefault();e.stopImmediatePropagation()
+      if(resumeNight)resumeNight();else pauseSettings()
+    }else if(e.code==='F2'&&!pausedAt){
+      e.preventDefault();freeCursor=!freeCursor
+      if(freeCursor)document.exitPointerLock();else player.start(true)
+    }
+  },true)
+  document.addEventListener('pointerlockchange',()=>{
+    const had=locked;locked=document.pointerLockElement===canvas
+    if(locked)freeCursor=false
+    if(had&&!locked&&!player.thirdPerson&&!freeCursor&&document.hasFocus())pauseSettings()
   })
   if(import.meta.env.VITE_ADMIN==='1'&&night.admin){
     const panel=document.createElement('dialog')
@@ -911,6 +961,8 @@ async function boot() {
       avatar.group.removeFromParent()
       Object.assign(avatar,body);avatar.group.visible=false;scene.add(avatar.group)
       }
+      const retry=sessionStorage.getItem('retry11')
+      sessionStorage.removeItem('retry11')
       night.start()
       gameAudio.start()
       gameAudio.play('click')
@@ -923,7 +975,7 @@ async function boot() {
       root.querySelector<HTMLElement>('.night-bars')!.hidden = false
       root.classList.add('is-playing')
       player.start(!coarse)
-      if(level<=2){
+      if(level<=2&&!retry){
         player.look(level===1?-.75:0,0);rising=performance.now();player.freeze(true);root.classList.add('rising')
       }
     } catch (error) {
@@ -1065,7 +1117,7 @@ async function boot() {
   function frame(now: number) {
     const elapsed = previous === undefined ? 0 : now - previous
     previous = now
-    if (document.hidden) return
+    if (document.hidden||pausedAt) return
     if(!started&&!movie)voice.update()
     if(movie){
       const time=Math.max(0,now-movie.start)/1000

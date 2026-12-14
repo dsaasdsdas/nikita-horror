@@ -59,7 +59,7 @@ export const farmLayout: NightLayout = {
   supplies: [[-4.5, 2], [0, 0], [3, 6], [2, 1], [-13, 1], [-13, -5], [-3, 9], [5, 11],
     [10, 5], [13, 1], [12, -6], [7, -12.8], [-19, 0], [-19, -8], [19, -3], [18, 12],
     [-16, -13], [-8, 14], [16, 13], [0, 14], [-12, 13], [-20, 12], [20, -12]],
-  bike: [12.7, 4.6], gate: [-21.4, -7.5],
+  bike: [12.7, 4.6], gate: [-22, -7.5],
   secret: {
     point: [-9.8, -7.0],
     title: 'Записка из хлева',
@@ -68,7 +68,7 @@ export const farmLayout: NightLayout = {
   hiding: [
     { x: -1.5, z: -3.4, face: 0, label: 'деревянный ящик', crate: true },
     { x: -6.7, z: -5.15, face: Math.PI / 2, label: 'за столом доярки' },
-    { x: -15.4, z: 9.8, face: Math.PI, viewYaw: 2.26, label: "в мастерской" },
+    { x: -15.23, z: 9.28, face: Math.PI, viewYaw: .48, label: "в шкафу мастерской" },
   ],
   extras: [
     {
@@ -206,11 +206,11 @@ export function attachNight(options: {
   }
   gate.visible=level===1||level===4
   const leaf=door(gate,level===1)
-  const chest=makeChest(scene,options.blockers,level===1?-7.52:layout.tide?-10.2:layout.start[0]-1.45,level===1?1.94:layout.tide?13.83:layout.start[1]-1.65,level===1?-Math.PI/2:layout.tide?Math.PI:0)
+  const chest=makeChest(scene,options.blockers,level===1?-8.96:level===4?-14:layout.tide?-10.2:layout.start[0]-1.45,level===1?1.63:level===4?11.8:layout.tide?13.83:layout.start[1]-1.65,level===1?0:(level===4||layout.tide)?Math.PI:0)
   const still=level===1?dairy(scene):undefined
   let bottle=false,drinkAt=-Infinity,milk=0,milkTime=0
   const cows=[[-4.2,-5.85],[4.87,-10.12],[9.22,-10]].map(([x,z])=>new T.Vector3(x,1.15,z))
-  const code=2+Math.floor(Math.random()*3)
+  const code=3+Math.floor(Math.random()*3)
   const breaker=new T.Vector3(-8,1.42,3.83),receiver=new T.Vector3(-12.13,1.12,12.5)
   let powered=false,learned=false,rings=0,lastRing=0,insideWC=false,onRoof=false,lossTime=0
   let rareAt=level===2&&Math.random()<.2?performance.now()+40000+Math.random()*240000:Infinity
@@ -225,7 +225,7 @@ export function attachNight(options: {
   const glow=level===1?passage(scene):undefined
   let removed=level===3
   const kit=level===1?equipment(scene,options.blockers,level):undefined
-  let goatReady=0,coinCount=0
+  let goatLine=0,ratReady=0,memoryUntil=0,releaseAt=0,ropeTied=false,goatReady=0,coinCount=0
   let nextPatrol=0
   let nextHint=Infinity
   function progress(){nextHint=performance.now()+90000}
@@ -579,6 +579,13 @@ export function attachNight(options: {
     actor.position.copy(hunterStart)
     for (let i = 0; level!==3 && i <= parts.length; i++) {
       const j = i + Math.floor(Math.random() * (available.length - i))
+      if(i===parts.length){
+        const id='lastDart'+level
+        const prior=sessionStorage.getItem(id)
+        const ok=available.slice(i).filter(v=>v.x+','+v.z!==prior&&loot.every(o=>horizontal(v,o.object.position)>.7))
+        const v=ok[Math.floor(Math.random()*ok.length)]??available[j]
+        available[j]=v;sessionStorage.setItem(id,v.x+','+v.z)
+      }
       const chosen = available[j]
       available[j] = available[i]
       const object = new T.Group()
@@ -591,7 +598,7 @@ export function attachNight(options: {
         object.add(model)
       } else {
         object.userData.loose=true
-        if(level!==4)object.position.set(level===1?8.12:5,level===1?1.2:.88,level===1?-4.75:-1.6)
+
         object.rotation.y=.83
         mesh(object, new T.CylinderGeometry(.012, .012, .34, 6), iron, 0, 0, 0).rotation.x = Math.PI / 2
         mesh(object, new T.ConeGeometry(.03, .09, 6), amber, 0, 0, .2).rotation.x = Math.PI / 2
@@ -600,7 +607,7 @@ export function attachNight(options: {
         }
       }
       place(object, parts[i] ?? ammoName(ammoInBox), object.userData.loose?.49:i === 2 ? .48 : .355)
-      if(object.userData.loose&&level!==4)object.position.y=level===1?1.202:.882
+
       if(level===1&&i===0)object.position.set(-6.07,.846,12.41)
       if(level===1&&i===1)object.position.set(19.45,1.37,8.52)
       if(level===1&&i===3)object.position.set(7.5,1.2,-4.41)
@@ -703,8 +710,12 @@ export function attachNight(options: {
     const seen = phase === 'playing' &&
       (brain === 'chase' || (horizontal(actor.position, spotPos)<=16.5 && bodyVisible(hunterEye)&&
         (feet().x-actor.position.x)*Math.sin(actor.rotation.y)+(feet().z-actor.position.z)*Math.cos(actor.rotation.y)>horizontal(actor.position,feet())*rival.cone))
-    hideWitnessed = seen
-    if (seen) {
+    if(spot.crate){
+      memoryUntil=0;brain='patrol';route=[];nextRoute=0;lastKnown.copy(position(layout.patrol[patrol]))
+      for(const a of pack){a.chasing=false;a.until=0;a.next=0}
+    }
+    hideWitnessed = seen&&!spot.crate
+    if (seen&&!spot.crate) {
       lastKnown.copy(spotPos)
       brain = 'noise'
       interestUntil = now + 9000
@@ -792,11 +803,17 @@ export function attachNight(options: {
         }}
       }
     }
+    if(level===1&&lookingAt(new T.Vector3(18.78,.13,4.31),2.65,.42))return {label:'Позвать крысу',act(){
+      if(performance.now()<ratReady)return
+      ratReady=performance.now()+8120;options.custom?.('rat');notify('Крыса откликнулась.')
+    }}
     if(pen&&pen.inside(feet())&&lookingAt(pen.target,2.1,.82))return {label:'Погладить козу',act(){
       const now=performance.now()
       if(now<goatReady||!pen.lick())return
-      goatReady=now+12500
-      options.custom?.('goat')
+      const line=goatLine++%3
+      goatReady=now+[2700,3100,3900][line]
+      options.custom?.(['goat','goatOld','coinGoat'][line])
+      notify(['Сенька тянется к руке.','Э, сука, чё делаешь?','Монету закинь, да!'][line])
       noise(pen.target,13,now)
     }}
 
@@ -919,6 +936,9 @@ export function attachNight(options: {
       if(layout.tide&&extra.def.id==='rope'&&!learned)return {label:'Проверить фал',act(){
         highlight(new T.Vector3(-19,1.17,3.48));notify('Прочти журнал на контейнере 03.')
       }}
+      if(layout.tide&&!ropeTied)return {label:'Закрепить фал',act(){
+        ropeTied=true;lastRing=performance.now();noise(feet(),18,lastRing);notify('Фал закреплён. Сделай '+code+' удара с интервалом в секунду.')
+      }}
       return { label:layout.tide?'Ударить в колокол · '+rings+'/'+code:extra.def.deviceLabel, act() {
         if(layout.tide){
           const now=performance.now()
@@ -993,6 +1013,10 @@ export function attachNight(options: {
     }
     sight.copy(exit).y += .95
     if (lookingAt(sight, 2.55, .85)) {
+      if(level===1&&key&&!releaseAt)return {label:'Открыть замок калитки',act(){
+        releaseAt=performance.now()+4000;noise(exit,24,performance.now());notify('Замок заедает. Через 4 секунды подними засов.')
+      }}
+      if(level===1&&key&&performance.now()<releaseAt)return {label:'Замок заедает…',act(){}}
       return { label: key ? 'Открыть выход' : 'Выход заперт', act() {
         if (!huntStarted) { notify('Охота ещё не началась.'); return }
         if (!key) {
@@ -1095,7 +1119,7 @@ export function attachNight(options: {
     group.add(rig.group)
     rig.group.visible=false
     rig.group.position.copy(position(layout.patrol[i?5:2]))
-    return {rig,spec,index:i?6:3,route:[] as T.Vector3[],next:0,travel:0,chasing:false,stun:0,target:new T.Vector3(),until:0}
+    return {rig,spec,index:i?6:3,route:[] as T.Vector3[],next:0,travel:0,chasing:false,memory:0,stun:0,target:new T.Vector3(),until:0}
   })
   function updatePack(dt:number,now:number){
     for(const a of pack){
@@ -1104,10 +1128,13 @@ export function attachNight(options: {
       const d=horizontal(at,feet())
       const front=(feet().x-at.x)*Math.sin(model.rotation.y)+(feet().z-at.z)*Math.cos(model.rotation.y)
       const sees=!hiddenAt && d<=16.5 && (front>d*a.spec.cone||a.chasing&&d<2.1)&&bodyVisible(at.clone().setY(1.55))
-      if(sees!==a.chasing){
+      if(sees)a.memory=now+3000
+      const pursuing=sees||(!hiddenAt&&a.chasing&&now<a.memory)
+      if(pursuing!==a.chasing){
+        if(sees&&a.spec.kind!=='owl'&&Math.random()<.8)options.custom?.('chase')
         options.voice?.say(sees?'spotted':'lost',a.spec.name)
         if(sees){options.sfx?.('stinger');options.scare?.()}
-        a.next=0;a.chasing=sees
+        a.next=0;a.chasing=pursuing
       }
       if(sees){a.until=now+5200;a.target.copy(feet())}
       if(now>=a.next){
@@ -1127,7 +1154,7 @@ export function attachNight(options: {
       const next=a.route[0]
       if(next){
         const diff=next.clone().sub(at),len=diff.length()
-        const amount=Math.min(len,dt*(sees?a.spec.run:a.spec.walk))
+        const amount=Math.min(len,dt*(pursuing?a.spec.run:a.spec.walk))
         if(len>.001){at.addScaledVector(diff,amount/len);model.rotation.y=Math.atan2(diff.x,diff.z)}
         if(len<=amount+.02)a.route.shift()
         a.travel+=amount
@@ -1158,10 +1185,12 @@ export function attachNight(options: {
     const angle = Math.cos(actor.rotation.y) * delta.z + Math.sin(actor.rotation.y) * delta.x
     const spotted = !hiddenAt && distance<=16.5 && (angle>distance*rival.cone||brain==='chase'&&distance<2.1) && bodyVisible(sight)
     if (spotted) {
+      memoryUntil=now+3000
       if (brain !== 'chase') {
         nextCall=now+3200
         playSound(116, .25)
         options.scare?.()
+        if(rival.kind!=='owl'&&Math.random()<.8)options.custom?.('chase')
         options.voice?.say('spotted')
         options.sfx?.('stinger')
         nextRoute = 0
@@ -1171,8 +1200,8 @@ export function attachNight(options: {
       brain = 'chase'
       lastKnown.copy(target)
       interestUntil = now + (rival.kind==='owl'?9800:rival.kind==='asya'?5700:7500)
-    } else if (brain === 'chase') {
-      if(pen?.inside(target)){
+    } else if (brain === 'chase'&&(hiddenAt||now>=memoryUntil)) {
+      if(pen?.inside(lastKnown)){
         lastKnown.set(4,0,11.6)
         interestUntil=now+6500
       }
@@ -1565,6 +1594,7 @@ export function attachNight(options: {
 
   return {
     start, update, action, useDart, hud,
+    extendPause(ms:number){deadline+=ms;memoryUntil+=ms;interestUntil+=ms;for(const a of pack){a.memory+=ms;a.until+=ms}},
     setPrepare(seconds: number) { if (phase === "preparing") deadline = performance.now() + seconds * 1000 },
     drinkAge:()=>performance.now()-drinkAt,
     hand(id:string){

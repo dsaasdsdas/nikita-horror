@@ -92,7 +92,7 @@ export function hands(scene:T.Scene,camera:T.Camera,avatar:CharacterRig){
   if(!source)return
   if(previous!==source){
    previous=source;holder.clear()
-   const m=source.clone();m.visible=true;m.position.set(0,0,0)
+   const m=source.clone();if(source.name==='bowView')m.rotation.set(0,-Math.PI/2,0);m.visible=true;m.position.set(0,0,0)
    const box=new T.Box3().setFromObject(m),scale=.285/Math.max(.05,...box.getSize(new T.Vector3()).toArray())
    holder.add(m);m.scale.multiplyScalar(scale);m.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-scale)
   }

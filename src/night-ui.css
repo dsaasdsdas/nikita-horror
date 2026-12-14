@@ -487,3 +487,8 @@
 #result.caught button{margin:4px;padding:12px 18px;border:1px solid #9a6d61;background:#201315;color:#f8eae0}
 #result.caught #result-primary{background:#912e24;border-color:#da7e64}
 #result.caught button:hover{filter:brightness(1.4)}
+.paused #farm-start{z-index:180;position:fixed;inset:0;background:#070e12ef;align-items:start;justify-items:center;overflow:auto;pointer-events:auto}
+.paused #settings{display:grid;width:min(92vw,540px);max-height:none;gap:8px}
+.paused #quit-night{color:#ffb588}
+.paused #settings button{cursor:pointer}
+.paused .night-falloff{display:none}

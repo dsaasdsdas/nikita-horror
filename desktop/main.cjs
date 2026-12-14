@@ -22,7 +22,7 @@ else {
   win=new BrowserWindow({title:'NIKITA HORROR',width:1280,height:720,minWidth:800,minHeight:480,backgroundColor:'#0e1518',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}})
   const wc=win.webContents
   win.on('page-title-updated',e=>e.preventDefault())
-  win.setTitle('NIKITA HORROR 10 — ADMIN   |   F8')
+  win.setTitle('NIKITA HORROR 11 — ADMIN   |   F8')
   win.on('unresponsive',async()=>{
    const result=await dialog.showMessageBox(win,{message:'Игра не отвечает',buttons:['Подождать','Перезагрузить']})
    if(result.response===1&&!wc.isDestroyed())wc.reloadIgnoringCache()

@@ -541,8 +541,8 @@ export function createJunction(store:boolean){
   box(0,-.12,0,33,.24,27,store?shopFinish(false):metal).renderOrder=12
   for(const s of [-1,1]){
     box(s*16.1,1.9,0,.2,3.8,26,store?teal:metal,true)
-    if(s>0)box(0,1.9,13.1,32,3.8,.2,store?cream:metal,true)
-    box(s*8.4,1.9,-13.1,15.2,3.8,.2,store?cream:metal,true)
+    if(s>0)box(0,1.9,13.1,32,3.8,.2,store?wood:metal,true)
+    box(s*8.4,1.9,-13.1,15.2,3.8,.2,store?wood:metal,true)
   }
   box(0,2.9,-13.1,1.6,1.8,.2,metal)
   map.blockers.push(new T.Box3(new T.Vector3(-.8,0,-13.2),new T.Vector3(.8,2,-12.45)))
@@ -551,10 +551,10 @@ export function createJunction(store:boolean){
   const glow=new T.MeshBasicMaterial({color:store?0xffefa4:0xff8a4c})
   const layout:NightLayout={
     bounds,start:[0,10],hunter:[-12,-9],
-    patrol:store?[[-12,-9],[0,-9],[13,-7],[12,7],[4,7],[4,-3],[-4,-3],[-4,8],[-13,7]]:
+    patrol:store?[[-12,-9],[0,-9],[13,-7],[12,7],[1,7],[1,-3],[-5,-3],[-5,6.6],[-13,7]]:
       [[-12,-9],[-6,-9],[0,-5],[6,-8],[13,-8],[13,7],[6,9],[0,6],[-7,6],[-13,7]],
     supplies:[[2,9],[-13,5],[13,-4],[-4,-8]],bike:[0,0],gate:[0,-12.35],
-    hiding:store?[{x:-10.25,z:2,face:Math.PI,label:'за витриной'},{x:10.4,z:-1,face:0,label:'за витриной'}]:
+    hiding:store?[{x:-12,z:2.72,face:0,label:'в шкафу'},{x:7,z:5.22,face:0,label:'в шкафу'}]:
       [{x:-7,z:-3,face:Math.PI,label:'за вагоном'},{x:7,z:3,face:0,label:'за вагоном'}],
     quest:store?[
       {id:'battery',itemName:'Батарея кассы',item:[-13,-8],deviceLabel:'Включить кассу',device:[10,9.63],success:'Чек напечатан.',hint:'Батарея у дальнего левого угла. Касса справа у входа.'},
@@ -569,33 +569,82 @@ export function createJunction(store:boolean){
   }
   sign(scene,store?'ВЫХОД':'ТОННЕЛЬ',0,2.52,-12.36,3,'#89ffcb')
   if(store){
-    for(let i=-12;i<=12;i+=2)box(0,.002,i,32,.004,.02,cream)
-    for(const x of [-12,12]){
-      box(x,1.25,-12.6,5,2.5,.58,metal,true)
-      for(let j=-2;j<=2;j++){
-        box(x+j,1.27,-12.26,.9,2.14,.11,teal)
-        box(x+j+.34,1.29,-12.16,.06,.62,.08,cream)
-        box(x+j,2.27,-12.18,.87,.04,.06,glow)
+    const black=new T.MeshLambertMaterial({color:0x151d21})
+    const amber=new T.MeshBasicMaterial({color:0xff9f51})
+    const cold=new T.MeshBasicMaterial({color:0x88cdca})
+    const labels=cartonLabels()
+    box(0,4.12,0,32,.24,26,shopFinish(true))
+    for(const z of [-10,-3,4,11]){
+      box(0,3.88,z,32,.22,.21,black)
+      for(const x of [-11,0,11]){
+        box(x,3.68,z,2.4,.21,.56,metal)
+        box(x,3.562,z,2.23,.035,.43,z===4?amber:cold)
       }
     }
-    box(0,4.1,0,32,.2,26,shopFinish(true)).renderOrder=12
-    for(let i=-15;i<=15;i+=2)box(i,.002,0,.02,.004,26,cream)
-    const packages=cartonLabels()
-    for(const x of [-9,-3,3,9]){
-      box(x,3.94,0,.19,.05,20,glow)
-      for(const z of [-4,3]){
-        box(x,1,z,1,2,4,teal,true)
-        for(let l=0;l<4;l++){
-          box(x,.2+l*.49,z,1.4,.08,4,cream)
-          for(let j=0;j<7;j++)box(x,.42+l*.49,z-1.65+j*.55,1.23,.37,.45,packages[(j+l)%4])
+    // Rear cold cases
+    for(const side of [-1,1]){
+      const x=side*9
+      box(x,1.35,-12.49,12,2.7,.94,black,true)
+      box(x,2.54,-11.99,12,.25,.13,teal)
+      sign(scene,side<0?'ЗАМОРОЗКА':'НАПИТКИ',x,2.53,-11.91,2.45)
+      for(let j=0;j<8;j++){
+        const u=x-5.23+1.49*j
+        box(u,1.28,-11.99,1.39,2.15,.06,teal)
+        box(u+.54,1.23,-11.9,.05,.69,.07,metal)
+        box(u,2.28,-11.94,1.27,.035,.04,cold)
+      }
+      for(const z of [-7,6]){
+        box(15.62*side,1.42,z,.73,2.84,8,wood,true)
+        for(let i=0;i<5;i++)box(15.23*side,.22+.56*i,z,.22,.08,8,black)
+      }
+    }
+    // Two offset rows and a transverse bakery island.
+    let section=0
+    const aisles=['КОФЕ','КРУПЫ','КОНСЕРВЫ','ЧАЙ','СОКИ','СЛАДОСТИ']
+    for(const [x,z] of [[-9,-4.6],[-7,3.7],[-2.4,-3],[3.3,2],[8,-4.2],[11,3.8]]){
+      box(x,1,z,1.42,2,4.36,wood,true)
+      for(let r=0;r<4;r++){
+        const y=.18+.49*r
+        box(x,y,z,1.67,.075,4.42,black)
+        for(let k=0;k<8;k++){
+          if((section*13+k*7+r)%9===0)continue
+          const h=.23+.065*((r+k)%3)
+          box(x,y+.04+h/2,z-1.87+k*.53,1.52,h,.455,labels[(k+r+section)%4])
         }
-        sign(scene,'РЯД  '+((x+15)/6),x,2.1,z+2.01,1.6)
       }
+      box(x,1.07,z+2.2,1.66,2.14,.11,section%2?red:teal)
+      sign(scene,aisles[section],x,1.78,z+2.27,1.58)
+      sign(scene,'0'+(section+1),x,.99,z+2.27,.74,'#ffc079')
+      section++
     }
-    box(10,.48,9,3,.96,1.2,red,true);box(10,1.14,9,.7,.36,.48,metal)
-    sign(scene,'КАССА',10,1.16,9.25,1)
-    sign(scene,'М А Г Н У З',0,3,-12.8,6,'#ff8366')
-    lamp(-9,3.6,-8,0xff5955,30);lamp(10,3.6,9,0xffbf89,30)
+    box(-3.9,.46,8.2,4.6,.92,1.45,wood,true)
+    box(-3.9,.95,8.2,4.76,.11,1.55,black)
+    for(let i=0;i<18;i++){
+      const loaf=new T.Mesh(new T.DodecahedronGeometry(.19),i%2?wood:cream)
+      loaf.scale.set(1,.7,1.53);loaf.position.set(-5.75+i%9*.45,1.14,7.88+Math.floor(i/9)*.64);scene.add(loaf)
+    }
+    sign(scene,'ПЕКАРНЯ',-3.9,.55,8.945,2)
+    for(const [x,z] of [[-12,2],[7,4.5]]){
+      box(x,1.15,z,1.59,2.3,.96,black,true)
+      for(const s of [-1,1]){
+        box(x+s*.38,1.15,z+.5,.735,2.22,.075,teal)
+        for(let k=0;k<5;k++)box(x+s*.38,1.46+k*.096,z+.55,.52,.044,.035,black)
+        box(x+s*.09,1,z+.58,.052,.28,.09,metal)
+      }
+      sign(scene,'ШКАФ',x,2.08,z+.55,1.21)
+    }
+    for(const x of [6.8,10]){
+      box(x,.49,9,2.67,.98,1.26,red,true)
+      box(x,1,9,2.8,.1,1.32,black)
+      box(x,1.26,9,.69,.43,.42,metal)
+      box(x,1.31,9.23,.57,.23,.04,black)
+      sign(scene,x===10?'03 : 00':'ЗАКРЫТО',x,1.31,9.26,.55,'#8de4c8')
+      sign(scene,x===10?'КАССА  01':'КАССА  02',x,.63,9.65,1.79)
+    }
+    box(0,3.13,-12.88,5.9,.84,.21,red)
+    sign(scene,'М А Г Н У З',0,3.18,-12.75,4.4,'#ffb171')
+    lamp(-9,3.32,-8,0xff7055,25);lamp(9,3.34,9,0xffbf89,31)
+    lamp(-3,3.35,5,0x93dfff,21)
   }else{
     for(const x of [-9,9]){
       for(let z=-12;z<=12;z++)box(x,.024,z,2.6,.048,.22,wood)
