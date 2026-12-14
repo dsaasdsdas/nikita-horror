@@ -150,8 +150,9 @@ root.innerHTML = `
   <button id="exit-hide" hidden>Выйти из укрытия</button>
   <div class="farm-touch" aria-label="Сенсорное управление">
     <button id="joystick" aria-label="Движение"><span></span></button>
+    <button id="pause-touch" aria-label="Пауза и настройки"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7" stroke-width="3"/><circle cx="12" cy="12" r="2"/><path stroke-width="3" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg></button>
     <div class="farm-actions">
-      <button id="pause-touch" aria-label="Пауза и настройки">Ⅱ</button><button id="view">Вид</button><button id="sprint">Бег</button><button id="crouch" aria-pressed="false">Присесть</button>
+      <button id="view">Вид</button><button id="sprint">Бег</button><button id="crouch" aria-pressed="false">Присесть</button>
       <button id="dart" ${level===3?'style="display:none"':''}>◎ Атака</button><button id="decoy" ${level>2?'style="display:none"':''}>Шаги</button><button id="discard">Бросить</button><button id="interact">Действие</button>
     </div>
   </div>
@@ -215,7 +216,7 @@ root.innerHTML = `
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
-            'Слева от старта дом с зелёным крестом. Вход со стороны моря, за чертой безопасно. Ася туда не входит. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
+            'Справа от старта, рядом с лодочной, есть навес с тюками. Зайди под него со стороны моря, чтобы сбить погоню. Дом с радио больше не защищает. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
             '1. От места появления иди налево к зелёной машине. 2. Открой багажник и включи магнитофон. Запомни три цифры. 3. Найди люк Б-17. На стене рядом нажми кнопки с этими цифрами по порядку. 4. Возьми катушку за открытой дверью. 5. Справа от главной тропы найди высокую деревянную вышку. Вставь катушку в приёмник под ней. Нажми действие ещё четыре раза, пока не будет 92 МГц. 6. Пройди в домик за вышкой и включи рацию на столе. 7. Вернись на главную тропу и иди к шлагбауму. Нажми кнопку на правом столбике, дождись подъёма и пройди вперёд. Это выход. Бункер исследовать необязательно.',
             'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
@@ -1245,15 +1246,15 @@ async function boot() {
       if (label) prompt.textContent = (coarse ? 'Действие' : settings.keys.interact.replace(/^Key/, '')) + ' · ' + label
       if (find('night-timer').textContent !== state.timer) find('night-timer').textContent = state.timer
       if (find('inventory').textContent !== state.inventory) find('inventory').textContent = state.inventory
-      if(level===2||layout.relay){
+      if(layout.relay){
         const p=player.feet()
-        const inside=layout.relay?p.y<0:p.z>=9.5&&p.z<14.58&&p.x>-13.08&&p.x< -6.92
+        const inside=p.y<0
         shelterWay.hidden=inside
         camera.getWorldDirection(facing14)
-        const [gx,gz]=layout.relay?.goal()??[-10,8.95]
+        const [gx,gz]=layout.relay.goal()
         const x=gx-p.x,z=gz-p.z
         const turn=Math.atan2(facing14.x*z-facing14.z*x,facing14.x*x+facing14.z*z)
-        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+(level===3?'  К цели':'  Убежище · '+Math.ceil(Math.hypot(x,z))+' м')
+        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+'  К цели'
         if(shelterWay.textContent!==label)shelterWay.textContent=label
       }
       const ids=state.quick.map(x=>x?.id??'').join(',')
@@ -1274,6 +1275,7 @@ async function boot() {
       const healthFill = find('health-fill')
       healthFill.style.width = (state.health / 2 * 100) + '%'
       if (find('health-text').textContent !== String(state.health)) find('health-text').textContent = String(state.health)
+      gameAudio.breathe(player.stamina)
       const stamina = Math.round(player.stamina)
       find('stamina-fill').style.width = stamina + '%'
       if (find('stamina-text').textContent !== String(stamina)) find('stamina-text').textContent = String(stamina)
@@ -1331,4 +1333,4 @@ void boot().catch(error => {
   console.error(error)
 })
 
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&import.meta.env.PROD&&window.isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{});

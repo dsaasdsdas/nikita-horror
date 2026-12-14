@@ -492,7 +492,6 @@
 .paused #quit-night{color:#ffb588}
 .paused #settings button{cursor:pointer}
 .paused .night-falloff{display:none}
-.farm-actions #pause-touch{position:absolute;right:80px;bottom:calc(100% + 12px);border-radius:24px;min-width:42px;font-weight:700;color:#ffdb9c}
 dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background:linear-gradient(116deg,#0c1721,#0d3046 66%,#101423);border-color:#467588}
 .boutique header button{margin-left:8px;letter-spacing:normal}
 .boutique section{gap:10px;margin:12px 0 18px}
@@ -512,4 +511,39 @@ dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background
   animation: none;
   transition: none;
   transform: none;
+}
+
+@media(pointer:coarse) {
+ .farm-touch #pause-touch {
+   position:fixed;right:max(12px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));
+   display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;
+   border:1px solid #f3deb782;color:#ffe4ae;background:#101b22c7
+ }
+ .farm-hud .farm-options{margin-right:58px}
+ .farm-hud #night-map{width:min(18vw,112px)}
+ .farm-touch .farm-actions {
+   --key:clamp(44px,calc(13dvh * var(--touch-size,1)),62px);
+   grid-template-columns:repeat(2,clamp(75px,calc(10vw * var(--touch-size,1)),108px));
+   grid-auto-rows:var(--key);gap:6px
+ }
+ .farm-touch .farm-actions button,.farm-touch .farm-actions #view {
+   position:static;min-width:0;min-height:44px;padding:2px;opacity:1;
+   font:600 clamp(12px,1.58vw,15px) system-ui;border-radius:22px;border:1px solid #e8dfc662;
+   color:#faf6ed;background:#0b171db8;touch-action:none
+ }
+ .farm-touch .farm-actions #sprint{grid-row:1;grid-column:1}
+ .farm-touch .farm-actions #interact{background:#483316ca;color:#ffdd9e;border-color:#deb770}
+ .farm-touch .farm-actions button:is(:active,[aria-pressed=true]){background:#456d73}
+ .farm-touch #joystick{width:clamp(88px,calc(25dvh * var(--touch-size,1)),122px);height:auto;aspect-ratio:1;opacity:.76}
+ .is-playing .night-bars{bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(88px,calc(25dvh * var(--touch-size,1)),122px) + 10px)}
+ .is-playing .inventory-panel{bottom:max(10px,env(safe-area-inset-bottom));left:46%;right:auto;transform:translateX(-50%)}
+ .is-playing .farm-hud p{font-size:12px}
+ .is-playing #telemetry{display:none}
+ .farm-touch .farm-actions #interact{grid-column:1/-1}
+ .is-playing #subtitle{bottom:calc(78px + env(safe-area-inset-bottom));max-width:42vw}
+}
+@media(pointer:coarse) and (max-height:360px) {
+ .farm-touch .farm-actions{--key:44px;gap:4px}
+ .is-playing .farm-hud h1{display:none}
+ .is-playing .night-bars{width:105px}
 }

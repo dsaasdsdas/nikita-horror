@@ -221,7 +221,7 @@ export function attachNight(options: {
   }
   const pen=level===1?hay(scene,options.blockers,options.occluders):undefined
   const glow=level===1?passage(scene):undefined
-  const shelter = new T.Box3(new T.Vector3(-13.08,-1,9.5),new T.Vector3(-6.92,4,14.58))
+  const shelter = new T.Box3(new T.Vector3(2.54,-.2,12.05),new T.Vector3(5.46,2.05,14.33))
   const safe=()=>level===2&&shelter.containsPoint(feet())
   let decoyReady=0,footfall=0,beats=0
   function decoy(){
@@ -1272,6 +1272,7 @@ export function attachNight(options: {
     sight.copy(actor.position).y += rival.height * .78
     const target = feet()
     if(safe()&&!sheltered){
+      for(const a of pack){a.memory=a.until=a.next=0;a.route=[];a.chasing=false}
       brain='patrol';memoryUntil=interestUntil=0;route=[];nextRoute=0
       hideWitnessed=false;patrol=waypoint()
     }
@@ -1681,7 +1682,7 @@ export function attachNight(options: {
         name,
         state: fitted.has(index) ? 'installed' : has('part' + index) ? 'carried' : 'missing',
       })) as { name: string, state: 'installed' | 'carried' | 'missing' }[]),
-      inventory: safe()?'Убежище · Ася сюда не войдёт':tractorStage===1?'Ключ · южная дверь мастерской':tractorStage===2?'Запусти двигатель трактора':tractorStage===3?(now<warmUntil?'Прогрев · '+Math.ceil((warmUntil-now)/1000)+' с':'Трактор готов · уезжай'):level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?options.kit13.hud(feet())+(feet().y< -2?'Бункер · выход по лестнице':layout.relay?.hint(feet())??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
+      inventory: safe()?'Под навесом тихо':tractorStage===1?'Ключ · южная дверь мастерской':tractorStage===2?'Запусти двигатель трактора':tractorStage===3?(now<warmUntil?'Прогрев · '+Math.ceil((warmUntil-now)/1000)+' с':'Трактор готов · уезжай'):level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?options.kit13.hud(feet())+(feet().y< -2?'Бункер · выход по лестнице':layout.relay?.hint(feet())??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
         ? 'Побег: этап ' + Math.min(questIndex + 1, layout.quest.length) + '/' + layout.quest.length +
           (level===3?'':' · '+ammoName(rounds)+': '+rounds)
         : level===2 ? (key?'Ключ от двери · ':'Галерея / окно / гараж · ') +ammoName(rounds)+': '+rounds : '«Альфа»: ' + fitted.size + '/6 · '+ammoName(rounds)+': '+rounds +

@@ -925,10 +925,6 @@ export function coast(){
  }
  for(let i=0;i<10;i++)for(const z of [9.5,14.5])box(-10,3.1+i*.11,z,6.1-i*.59,.12,.18,wood)
  box(-10,2.76,9.5,2,.66,.2,wood)
- sign(scene,'УБЕЖИЩЕ',-10,2.76,9.37,1.94,'#83ffbc')
- const green=new T.MeshBasicMaterial({color:0x42d795})
- for(const s of [-1,1])box(-10+s*1.03,1.2,9.34,.08,2.4,.1,green)
- box(-10,.025,9.72,1.92,.025,.11,green)
  box(-10,.009,12,6,.018,5,wood)
  box(-7.97,.26,12.86,1.39,.52,2.46,wood,true)
  box(-7.97,.6,12.86,1.36,.16,2.43,ivory)
@@ -941,15 +937,23 @@ export function coast(){
  box(-10,2.95,12,.05,.97,.05,tar)
  lamp(-10,2.45,12,0xffbb79,13)
  scene.children.filter(o=>o instanceof T.PointLight).at(-1)!.name='house-lamp'
- for(const [x,z] of [[-10,9.3],[-7,12]]){
-   box(x,4.27,z,.12,2.75,.12,tar)
-   for(const rot of [0,Math.PI/2]){
-     box(x,5.25,z,1.55,.38,.16,green).rotation.y=rot
-     box(x,5.25,z,.38,1.55,.16,green).rotation.y=rot
-   }
+ // A windbreak for drying nets beside the slipway. Open towards the sea.
+ const straw=new T.MeshLambertMaterial({color:0x927241})
+ box(4,1.04,14.4,3.2,2.08,.14,wood,true)
+ for(const x of [2.46,5.54]){
+   box(x,.66,13.2,.15,1.32,2.5,wood,true)
+   box(x,1.13,12.08,.15,2.26,.15,wood,true)
+   box(x,1.7,13.2,.13,.22,2.5,wood)
+   box(x,1.98,13.2,.13,.13,2.5,wood)
  }
- for(const [x,z] of [[-2,11],[-4,10],[-6,9],[-8,8],[-10,8]]){
-   box(x,.02,z,.55,.04,.16,green).rotation.y=.43
+ box(4,2.22,13.2,3.53,.14,2.98,tar).rotation.x=.095
+ for(let i=0;i<8;i++){
+   box(2.64+i*.39,2.3,13.2,.05,.04,2.96,wood).rotation.x=.095
+   box(2.64+i*.39,1.04,14.31,.04,2.06,.04,tar)
+ }
+ for(const [x,y] of [[2.03,.33],[2.03,.98],[1.2,.33]]){
+   box(x,y,13.5,.8,.65,1.55,straw,true)
+   for(const z of [13,14])box(x,y,z,.82,.67,.05,tar)
  }
  box(-10.8,.85,14.18,1.1,.12,.43,wood,true)
  box(-10.8,1,14.14,.55,.26,.13,tar)

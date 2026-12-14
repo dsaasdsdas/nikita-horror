@@ -427,5 +427,33 @@ export function createAudio() {
     }
   }
 
-  return { start: ensure, play, beep, setVolumes, ambientStart, ambientStop, startChase, stopChase, startMusic, stopMusic, level: () => level }
+  let previousEnergy=100, nextBreath=0, recovery=0, inhale=true
+  function breathe(energy:number){
+    const ctx=context
+    if(!ctx||ctx.state!=='running')return
+    const now=ctx.currentTime, running=energy<previousEnergy
+    previousEnergy=energy
+    if(running)recovery=now+1.1+3*(1-energy/100)
+    if(now>=recovery){inhale=true;return}
+    if(now<nextBreath&&!(energy===0&&running))return
+    const effort=1-energy/100
+    const length=(inhale?.48:.64)-effort*.23
+    const air=ctx.createBufferSource(), throat=ctx.createBiquadFilter(), level=ctx.createGain()
+    air.buffer=noise!
+    throat.type='bandpass'
+    throat.Q.value=.82
+    const pitch=(inhale?980:570)+effort*160
+    throat.frequency.setValueAtTime(pitch,now)
+    throat.frequency.exponentialRampToValueAtTime(pitch*(inhale?1.32:.58),now+length)
+    const peak=(.09+.37*effort*effort)*(inhale?.8:1)*(energy===0?1.45:1)*Math.min(1,recovery-now)
+    level.gain.setValueAtTime(0,now)
+    level.gain.linearRampToValueAtTime(peak,now+length*.29)
+    level.gain.linearRampToValueAtTime(0,now+length)
+    air.connect(throat).connect(level).connect(buses.sfx!)
+    air.start(now,Math.random(),length)
+    nextBreath=now+length+(inhale?.045:.28-.18*effort)
+    inhale=!inhale
+  }
+
+  return { breathe, start: ensure, play, beep, setVolumes, ambientStart, ambientStop, startChase, stopChase, startMusic, stopMusic, level: () => level }
 }

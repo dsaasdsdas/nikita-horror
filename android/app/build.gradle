@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'game.nikitahorror'
  compileSdk 35
- defaultConfig { applicationId 'game.nikitahorror'; minSdk 26; targetSdk 35; versionCode 170; versionName "17" }
+ defaultConfig { applicationId 'game.nikitahorror'; minSdk 26; targetSdk 35; versionCode 180; versionName "18" }
  buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
