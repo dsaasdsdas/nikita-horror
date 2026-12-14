@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - run: |
           cat part-* > Nikita-12-Admin.zip
-          echo "8eaf86f2012bb14f33006c770242867d6423ecad8aa3ad5c0ff0984aa5711e0e  Nikita-12-Admin.zip" | sha256sum -c -
+          echo "8f9802fd1fea7c10e9ba58ff985f6d9d3fcaef5b3c6dc3576c630b4eccdebbc4  Nikita-12-Admin.zip" | sha256sum -c -
           gh release create v12 Nikita-12-Admin.zip Nikita-12-Web.zip --target 8486b574858650548c832cb23ae2b22963dccae5 --title "NIKITA HORROR 12 · Windows x64 · Admin" --notes 'Распакуйте архив полностью. Запустите Nikita12\NIKITA-Admin.exe. F8 открывает админку, F11 переключает полный экран.'
         env:
           GH_TOKEN: ${{ github.token }}
