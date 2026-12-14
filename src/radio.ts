@@ -1,6 +1,6 @@
 const lines=['фу сука некст','и это же кто то слушает','ооооо вот это заебись']
 const path=import.meta.env.BASE_URL+'assets/audio/'
-export function createRadio(volume:()=>number,voice:()=>number){
+export function createRadio(volume:()=>number,voice:()=>number,onActive:(active:boolean)=>void){
   const caption=document.createElement('div')
   caption.id='receiver-caption'
   document.body.append(caption)
@@ -11,6 +11,7 @@ export function createRadio(volume:()=>number,voice:()=>number){
   const stop=()=>{
     ++run
     playing=false
+    onActive(false)
     caption.textContent=''
     sources.forEach(s=>s.stop())
     sources=[]
@@ -22,6 +23,7 @@ export function createRadio(volume:()=>number,voice:()=>number){
     if(playing){stop();return}
     const id=++run
     playing=true
+    onActive(true)
     const ac=ctx??=new AudioContext()
     caption.textContent='Радио · настройка…'
     try{

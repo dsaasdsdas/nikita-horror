@@ -54,6 +54,7 @@ const settings = {
   profile: (Object.hasOwn(profiles, stored.profile) ? stored.profile : coarse ? 'Low' : 'High') as keyof typeof profiles,
   volume: clamp(stored.volume, .8, 0, 1),
   music: clamp(stored.music, .55, 0, 1),
+  voices: clamp(stored.voices, clamp(stored.effects, .8, 0, 1), 0, 1),
   effects: clamp(stored.effects, .8, 0, 1),
   ambient: clamp(stored.ambient, .6, 0, 1),
   musicOn: stored.musicOn !== false,
@@ -239,6 +240,7 @@ root.innerHTML = `
         </select></label>
         <label>Общая громкость <input id="volume" type="range" min="0" max="1" step=".05"></label>
         <label>Музыка <input id="music" type="range" min="0" max="1" step=".05"></label>
+        <label>Голоса <input id="voices" type="range" min="0" max="1" step=".05"></label>
         <label>Звуковые эффекты <input id="effects" type="range" min="0" max="1" step=".05"></label>
         <label>Окружение <input id="ambient" type="range" min="0" max="1" step=".05"></label>
         <label>Музыка включена <input id="musicOn" type="checkbox"></label>
@@ -328,13 +330,23 @@ function menuPlayback(){
 }
 document.addEventListener('pointerdown',()=>{if(inMenu&&menuTrack.paused)menuPlayback()})
 const clips=new Map<string,HTMLAudioElement>()
+let radioActive=false
+const isVoice=(name:string)=>!['twig','chase','loss'].includes(name)
+function registerClip(name:string,clip:HTMLAudioElement){
+  clips.set(name,clip)
+  if(isVoice(name)) for(const event of ['playing','pause','ended','error'])clip.addEventListener(event,applyAudioVolumes)
+}
+function clipVolume(name:string){
+  return settings.effectsOn?(isVoice(name)?settings.voices:settings.effects)*settings.volume:0
+}
 function applyAudioVolumes() {
-  for(const clip of clips.values())clip.volume=settings.effectsOn?settings.effects*settings.volume:0
+  const speaking=radioActive||Array.from(clips).some(([name,c])=>isVoice(name)&&!c.paused&&!c.ended&&!c.error)
+  for(const [name,clip] of clips)clip.volume=clipVolume(name)
   menuTrack.volume=settings.music*settings.volume
   menuPlayback()
   gameAudio.setVolumes({
     master: settings.volume,
-    music: settings.musicOn ? settings.music : 0,
+    music: settings.musicOn ? settings.music*(speaking?.3:1) : 0,
     sfx: settings.effectsOn ? settings.effects : 0,
     ambient: settings.ambientOn ? settings.ambient : 0,
   })
@@ -385,7 +397,7 @@ function setProfile(value: keyof typeof profiles) {
   applyProfile()
 }
 menuProfile.addEventListener('change', () => setProfile(menuProfile.value as keyof typeof profiles))
-for (const key of ['volume', 'music', 'effects', 'ambient', 'mouse', 'touch', 'touchSize'] as const) {
+for (const key of ['volume', 'music', 'voices', 'effects', 'ambient', 'mouse', 'touch', 'touchSize'] as const) {
   const input = find<HTMLInputElement>(key)
   input.value = String(settings[key])
   input.addEventListener('input', () => {
@@ -570,12 +582,12 @@ function loadingStep(text: string, percent: number) {
   find('loading-fill').style.width = percent + '%'
 }
 
-let castLoop: ((now: number) => void) | undefined
+let castReady = false
 function startCast() {
   if(level===3){find('cast-canvas').style.display='none';return}
-  if (castLoop) return
+  if (castReady) return
   const canvas = find<HTMLCanvasElement>('cast-canvas')
-  const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true })
   if (!context) return
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true })
   renderer.outputColorSpace = T.SRGBColorSpace
@@ -599,15 +611,9 @@ function startCast() {
     scene.add(rig.group)
     return rig
   })
-  castLoop=now=>{
-    if(briefing.hidden)return
-    for(const rig of rigs){
-      rig.pose(now*.001,0,false,false,false)
-      rig.group.rotation.y=Math.sin(now*.001)*.32
-    }
-    renderer.render(scene, camera)
-  }
-  renderer.setAnimationLoop(castLoop)
+  for(const rig of rigs) rig.pose(0,0,false,false,false)
+  renderer.render(scene, camera)
+  castReady = true
 }
 
 declare const __ASSET_HASHES__:Record<string,string>
@@ -778,10 +784,10 @@ async function boot() {
   avatar.group.visible = false
   scene.add(avatar.group)
 
-  const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>settings.effectsOn?settings.effects*settings.volume:0)
+  const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>clipVolume("radio"),active=>{radioActive=active;applyAudioVolumes()})
   const pausedClips=new Set<HTMLAudioElement>()
   for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase','keeper141','twig',...(level===3?['code312','code123','code231']:[])]){
-    clips.set(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
+    registerClip(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
     const input=find<HTMLInputElement>(name+'-file')
     if(!input)continue
     input.onchange=()=>{
@@ -793,7 +799,7 @@ async function boot() {
         pausedClips.delete(old)
         if(old.src.startsWith('blob:'))URL.revokeObjectURL(old.src)
       }
-      clips.set(name,new Audio(URL.createObjectURL(f)))
+      registerClip(name,new Audio(URL.createObjectURL(f)))
     }
   }
   const voice = attachVoice(rival.name,subtitle)
@@ -817,7 +823,7 @@ async function boot() {
       if(name==='loss')clips.get('asya')?.pause()
       if(name==='chase'&&!clip.paused)return true
       clip.currentTime=0
-      clip.volume=settings.effectsOn?settings.effects*settings.volume:0
+      clip.volume=clipVolume(name)
       void clip.play().catch(error=>{if(error.name!=='AbortError')gameAudio.play('stinger')})
       return true
     },
