@@ -18,11 +18,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - run: test -d "$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - run: |
+          mkdir -p android/app/src/main/assets
           cp -r dist/. android/app/src/main/assets/
           gradle -p android assembleRelease
           cp android/app/build/outputs/apk/release/app-release.apk Nikita-14.2-Android.apk
