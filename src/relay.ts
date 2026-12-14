@@ -257,7 +257,66 @@ function grove(scene:T.Scene,box:Build,solid:(x:number,z:number,w:number,d:numbe
    for(const s of [-1,1])box(i*.6+s*.17,i*.13,i%2,.42,.055,.22,iron,birds)
  }
  let lift=0,flight=0,on=true,last=0
+ // Weather gear shares the existing mast and woodpile footprints.
+ const enamel=matte(0xae4526), ivory=matte(0xe4cc99)
+ const rotor=new T.Group()
+ rotor.position.set(0,2.7,.32);mast.add(rotor)
+ box(0,2.7,.15,.23,.23,.32,iron,mast)
+ for(let i=0;i<4;i++){
+   const spoke=new T.Group();rotor.add(spoke);spoke.rotation.z=i*Math.PI/2
+   box(0,.29,0,.115,.55,.045,ivory,spoke).rotation.y=.34
+   box(0,.56,0,.12,.12,.052,enamel,spoke).rotation.y=.34
+ }
+ box(0,0,.06,.17,.17,.1,enamel,rotor)
+ box(0,1.3,.14,.56,.71,.24,iron,mast)
+ const dial=box(0,1.45,.27,.43,.22,.025,amber,mast)
+ const needle=box(0,1.44,.29,.02,.17,.02,iron,mast)
+ const lever=box(0,1.13,.37,.075,.075,.32,enamel,mast)
+ let brake=false,spin=1
+ const rack=new T.Group();rack.position.set(-18,0,5.84);scene.add(rack)
+ for(const x of [-.94,.94])box(x,1.14,0,.1,2.28,.11,wood,rack)
+ box(0,2.21,0,2.22,.13,.16,wood,rack)
+ box(0,2.34,0,2.46,.11,.73,iron,rack).rotation.x=.17
+ const pipes:T.Group[]=[]
+ for(let i=0;i<5;i++){
+   const joint=new T.Group();rack.add(joint);pipes.push(joint)
+   joint.position.set((i-2)*.31,2.15,0)
+   box(0,-.12,0,.018,.24,.018,iron,joint)
+   const tube=new T.Mesh(new T.CylinderGeometry(.055,.055,.83-i*.084,8),i%2?ivory:enamel)
+   tube.position.y=-.63+i*.042;joint.add(tube)
+ }
+ let swing=0
+ // One instanced draw for leaves drifting across the trail.
+ const leaves=new T.InstancedMesh(new T.OctahedronGeometry(1),matte(0xc18039),96)
+ const leaf=new T.Object3D()
+ leaf.scale.set(.071,.008,.033)
+ leaves.boundingSphere=new T.Sphere(v(0,3,0),24)
+ scene.add(leaves)
+ const vapor=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xe6e1d3,size:.068,transparent:true,opacity:.32,depthWrite:false}))
+ const drops=new T.BufferAttribute(new Float32Array(84),3)
+ vapor.geometry.setAttribute('position',drops);vapor.position.set(-12,1.12,5);scene.add(vapor)
+ vapor.geometry.boundingSphere=new T.Sphere(v(0,.5,0),1.2)
  function tick(time:number,p:T.Vector3){
+   const delta=Math.max(0,time-last)
+   for(let i=0;i<leaves.count;i++){
+     const age=(i*.618+time*(.081+.008*(i%4)))%1
+     leaf.position.set(13*Math.sin(i*37)+age*3+Math.sin(time+i),6*(1-age),13*Math.cos(i*13)+.58*Math.sin(time*1.6+i))
+     leaf.rotation.set(time*2+i,age*14,i+.7*Math.sin(time*3+i))
+     leaf.updateMatrix()
+     leaves.setMatrixAt(i,leaf.matrix)
+   }
+   leaves.instanceMatrix.needsUpdate=true
+   spin=T.MathUtils.damp(spin,brake?0:1,3,delta)
+   rotor.rotation.z+=spin*delta*(3+.7*Math.sin(time))
+   needle.rotation.z=.84-spin*(1.4+.12*Math.sin(time*5))
+   lever.rotation.x=brake?.62:-.62
+   swing*=Math.exp(-delta*.85)
+   pipes.forEach((pipe,i)=>pipe.rotation.z=(.049+swing)*Math.sin(time*(4+i*.35)+i))
+   for(let i=0;i<drops.count;i++){
+     const u=(time*.72+i*.137)%1
+     drops.setXYZ(i,.14*Math.cos(i+u*5)+u*u*.31,u*(.56+.31*lift),.13*Math.sin(i+time))
+   }
+   drops.needsUpdate=true
    flames.forEach((f,i)=>{f.scale.y=.94+.31*Math.cos(time*7+i);f.rotation.y=time*2+i})
    if(fire)fire.intensity=15+2*Math.cos(time*7)+Math.cos(time*11)
    const a=sparks.geometry.getAttribute('position')
@@ -278,6 +337,10 @@ function grove(scene:T.Scene,box:Build,solid:(x:number,z:number,w:number,d:numbe
    }
  }
  tick.action=(aim:Aim,say:(s:string)=>void,button:(label:string,act:()=>void)=>Action)=>{
+   if(aim(v(6,1.3,5.7),2.6,.47))return button(brake?'Отпустить тормоз':'Остановить ветряк',()=>{
+     brake=!brake;dial.material=brake?iron:amber;say(brake?'Стрелка упала. В лесу стало тише.':'Ветер снова крутит лопасти.')
+   })
+   if(aim(v(-18,1.56,5.84),2.8,.89))return button('Коснуться подвесок',()=>{swing=.56;say('На трубках нацарапано «Смена 17».')})
    if(aim(v(-12,1,5),2.75,.48))return button('Приподнять крышку',()=>{lift=2;say('Вода ещё кипит. Куда все ушли?')})
    if(aim(v(-12,.89,8),2.65,.53))return button('Прочитать полевой журнал',()=>say('03:12. Катушку запер в отсеке рядом с люком. Когда свет вдоль тропы станет зелёным, иди к кордону.'))
    if(aim(v(-10,1,3.04),2.65,.38))return button('Фонарь у палатки',()=>{on=!on;glass.material=on?amber:iron;say(on?'Фонарь зажёгся.':'Фонарь погас.')})

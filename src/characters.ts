@@ -185,7 +185,7 @@ function originalOwl(kind:string){
   skull.scale.set(1, .96, .96)
   const muzzle = part(head, new T.SphereGeometry(.13, 10, 8), furLight, 0, -.09, .2)
   muzzle.scale.set(1, .72, dog ? 1.35 : 1.65)
-  part(head, new T.SphereGeometry(.028, 6, 5), surface(0x211f1c, .3), 0, -.06, .3)
+  part(head, new T.IcosahedronGeometry(.057, 0), surface(0x15151a, .3), 0, -.059, .397).scale.set(1.28,.78,.7)
   group.name = 'hunter:' + kind
   const shadow = surface(dog ? 0x4c261c : 0x696977)
   const brass = surface(0xc38f49, .49)
@@ -216,7 +216,7 @@ function originalOwl(kind:string){
     const cheek = part(head, new T.SphereGeometry(.085, 8, 6), furLight, side * .117, -.056, .161)
     cheek.scale.set(1.15, .79, .84)
     part(head, new T.SphereGeometry(.009, 5, 4), brass, side * .096, .062, .261)
-    part(head, new T.SphereGeometry(.05, 8, 6), furLight, side * .158, .245, .015)
+    part(head, new T.ConeGeometry(.048,.12,5), shadow, side * .158, .245, .015)
     const arm = part(torso, new T.CapsuleGeometry(.075, .42, 3, 8), fur, side * .31, .02, .02)
     arm.geometry.translate(0, -.18, 0)
     arm.position.y += .18
@@ -238,7 +238,7 @@ function originalOwl(kind:string){
   const tail = part(group, dog
     ? new T.CapsuleGeometry(.05, .42, 3, 8)
     : new T.CapsuleGeometry(.035, .55, 3, 8), fur, 0, .62, -.3)
-  tail.rotation.x = dog ? -.9 : -.65
+  tail.rotation.x = dog ? -.9 : .96
   if (!dog && !owl && kind!=='wolf') {
     for (const side of [-1, 1]) {
       for (const tilt of [-.12, 0, .12]) {
@@ -276,6 +276,32 @@ function originalOwl(kind:string){
   for (const child of torso.children.slice()) {
     if (child instanceof T.Mesh && (child.material === steel || child.material === wood)) arms[1].attach(child)
   }
+  // Faceted winter coat. The moving jaw hinges behind the cheek pads.
+  const charcoal = surface(0x252731)
+  const frost = surface(0xc7c5b9)
+  const jaw = new T.Group()
+  head.add(jaw)
+  jaw.position.set(0,-.138,.118)
+  part(jaw,new T.IcosahedronGeometry(1,1),charcoal,0,-.031,.127).scale.set(.101,.046,.15)
+  part(jaw,new T.IcosahedronGeometry(1,0),furLight,0,-.064,.132).scale.set(.094,.046,.15)
+  for(const side of [-1,1]){
+    part(head,new T.ConeGeometry(.019,.083,5),frost,side*.075,-.183,.304).rotation.x=Math.PI
+    const mask=part(head,new T.IcosahedronGeometry(1,0),charcoal,side*.121,.063,.177)
+    mask.scale.set(.115,.062,.042)
+    mask.rotation.z=side*.36
+    for(let i=0;i<3;i++){
+      const tuft=part(head,new T.ConeGeometry(.105,.29,5),[shadow,furLight,charcoal][i],side*(.205-i*.019),.008-i*.073,.026)
+      tuft.rotation.set(.46,0,-side*(2.08+i*.22))
+      const mane=part(torso,new T.ConeGeometry(.137,.39,5),i===0?shadow:fur,side*(.25-i*.048),.307-i*.073,.006)
+      mane.rotation.z=-side*(2.38+i*.14)
+      part(arms[side===1?1:0],new T.ConeGeometry(.014,.081,5),frost,(i-1)*.039,-.541,.053).rotation.x=2.74
+    }
+    const ruff=part(torso,new T.ConeGeometry(.121,.39,6),frost,side*.066,.22,.19)
+    ruff.rotation.z=-side*2.88
+    ruff.scale.z=.48
+  }
+  part(tail,new T.IcosahedronGeometry(1,1),shadow,0,-.05,0).scale.set(.116,.345,.115)
+  part(tail,new T.ConeGeometry(.092,.22,6),frost,0,-.365,0).rotation.x=Math.PI
   function pose(t: number, travel: number, moving: boolean, chasing: boolean, searching: boolean) {
     const stride = moving ? Math.sin(travel * 6.6) * (chasing ? .64 : .38) : 0
     const breath = Math.sin(t * (chasing ? 5 : 2.45))
@@ -285,6 +311,7 @@ function originalOwl(kind:string){
     head.rotation.x = chasing ? -.12 : .043 * breath
     head.rotation.z = owl ? Math.sin(t*1.7)*(searching?.38:.12) : dog ? .04*breath : .08*stride
     head.rotation.y = searching ? Math.sin(t * 5) * .43 : .065 * Math.sin(t * 1.73)
+    jaw.rotation.x=(chasing?.34:.045)+.043*breath
     tail.rotation.z = Math.sin(t * (moving ? 5 : 2)) * .39
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1

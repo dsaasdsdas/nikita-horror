@@ -88,11 +88,14 @@ currentNight = Math.min(currentNight, Math.min(completed + 1, 3))
 const maxUnlocked = Math.min(completed + 1, 3)
 function readChoice(){
   try{
-    const id=sessionStorage.getItem('cycle-choice')
+    const raw=sessionStorage.getItem('cycle-choice')
+    const admin=import.meta.env.VITE_ADMIN==='1' && raw?.startsWith('admin:')
+    if(completed<3 && !admin)return null
+    const id=admin?raw?.slice(6):raw
     return id&&['0','1','2','random','all'].includes(id)?id:null
   }catch{return null}
 }
-const loopChoice=completed>=2?readChoice():null
+const loopChoice=readChoice()
 const level = loopChoice?4:currentNight
 const trio=loopChoice==='all'
 const rival=hunters[level===4?(loopChoice==='random'?Math.floor(Math.random()*3):Math.floor(clamp(Number(loopChoice),0,0,2))):level===3?0:level-1]
@@ -178,7 +181,7 @@ root.innerHTML = `
       <div id="menu-actions"  class="night-menu">
         <button id="new-game">Начать</button><button id="resume" ${completed > 0 && completed < 3 ? '' : 'hidden'}>Продолжить</button>
         <button id="shop">Магазин</button><button id="roster">Искатели</button>
-        <button id="items" ${tokens?'':'hidden'}>Предметы</button><button id="cycle"  ${completed<2?"hidden":""}>День сурка</button><button id="open-settings">Настройки</button>
+        <button id="items" ${tokens?'':'hidden'}>Предметы</button><button id="cycle"  ${completed<3?"hidden":""}>День сурка</button><button id="open-settings">Настройки</button>
         <a class="telegram" href="https://t.me/boshda" target="_blank" rel="noopener noreferrer" aria-label="Telegram автора"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.3 2.9 10.5c-1 .4-1 1 .1 1.3l4.8 1.5 1.8 5.5c.2.7.4.9 1 .4l2.7-2.6 5.3 3.9c1 .5 1.7.2 1.9-.9l3.4-15.2c.2-1-.4-1.5-1.2-1.1ZM9.7 13.9l9.3-5.9-7.6 6.9-.3 3.1-1.4-4.1Z"/></svg></a>
       </div>
       <div id="loop" hidden><h2>День сурка</h2><p>03:00 · Магнуз снова открыт. Кто выйдет на смену?</p>
@@ -481,13 +484,17 @@ function endFilm(){
   show(ending?loop:controlsPanel)
 }
 find('cycle').onclick=()=>{
+  if(completed<3)return
   if(level===4){show(loop);return}
   sessionStorage.setItem('cycle-choice','all')
   location.reload()
 }
 find('loop-back').onclick=()=>{sessionStorage.removeItem('cycle-choice');location.reload()}
 for(const button of root.querySelectorAll<HTMLButtonElement>('[data-cycle]'))button.onclick=()=>{
-  sessionStorage.setItem('cycle-choice',button.dataset.cycle==='4'?'all':button.dataset.cycle==='3'?'random':button.dataset.cycle!)
+  const admin=import.meta.env.VITE_ADMIN==='1' && level===4 && completed<3
+  if(completed<3 && !admin)return
+  const choice=button.dataset.cycle==='4'?'all':button.dataset.cycle==='3'?'random':button.dataset.cycle!
+  sessionStorage.setItem('cycle-choice',admin?'admin:'+choice:choice)
   sessionStorage.setItem('nikita-auto-brief','1')
   location.reload()
 }
@@ -731,7 +738,7 @@ async function boot() {
     }
     if (win && level!==4) {
       completed = Math.max(completed, level)
-      if (!skipped) perfectNights[level - 1] = night.hud().health === 2
+      if (!skipped && night.hud().health === 2) perfectNights[level - 1] = true
       currentNight = Math.min(level + 1, 3)
       save()
     }
@@ -931,7 +938,7 @@ async function boot() {
     }
     for(const n of [1,2,3,4]){
       const b=document.createElement('button');panel.append(b);b.textContent=n===4?'Цикл':'Ночь '+n
-      b.onclick=()=>{completed=Math.max(2,completed);currentNight=Math.min(n,3);save();sessionStorage.removeItem('cycle-choice');if(n===4)sessionStorage.setItem('cycle-choice','all');sessionStorage.setItem('nikita-auto-brief','1');location.reload()}
+      b.onclick=()=>{completed=Math.max(2,completed);currentNight=Math.min(n,3);save();sessionStorage.removeItem('cycle-choice');if(n===4)sessionStorage.setItem('cycle-choice',completed<3?'admin:all':'all');sessionStorage.setItem('nikita-auto-brief','1');location.reload()}
     }
     const adminButton=document.createElement('button')
     adminButton.textContent='Админка · F8'

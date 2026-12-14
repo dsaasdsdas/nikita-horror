@@ -1,4 +1,4 @@
-name: Build Windows and Android 14.2
+name: Build Windows and Android 15
 on:
   push:
     branches: [main]
@@ -25,22 +25,22 @@ jobs:
       - run: |
           cp -r dist/. android/app/src/main/assets/
           gradle -p android assembleRelease
-          cp android/app/build/outputs/apk/release/app-release.apk Nikita-14.2-Android.apk
-          $ANDROID_HOME/build-tools/35.0.0/apksigner verify Nikita-14.2-Android.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Nikita-15-Android.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify Nikita-15-Android.apk
       - name: Package Windows and web
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v14.1 -p Nikita-14.1-Admin.zip
           unzip -q Nikita-14.1-Admin.zip
-          mv Nikita14.1 Nikita14.2
-          rm -rf Nikita14.2/resources/app/game
+          mv Nikita14.1 Nikita15
+          rm -rf Nikita15/resources/app/game
           VITE_ADMIN=1 npm run build -- --outDir dist-admin
-          cp -r dist-admin Nikita14.2/resources/app/game
-          cp desktop/main.cjs desktop/package.json Nikita14.2/resources/app/
-          cp desktop/README.txt Nikita14.2/
+          cp -r dist-admin Nikita15/resources/app/game
+          cp desktop/main.cjs desktop/package.json Nikita15/resources/app/
+          cp desktop/README.txt Nikita15/
           cp desktop/UPDATE.cmd .
-          zip -q -1 -r Nikita-14.2-Windows.zip Nikita14.2 UPDATE.cmd
-          (cd dist && zip -qr ../Nikita-14.2-Web.zip .)
-          unzip -tq Nikita-14.2-Windows.zip
-          gh release create v14.2 Nikita-14.2-Windows.zip Nikita-14.2-Android.apk Nikita-14.2-Web.zip --target "$GITHUB_SHA" --title 'NIKITA HORROR 14.2 · Windows / Android' --notes 'Windows: распакуй весь ZIP и запусти Nikita14.2/NIKITA-Admin.exe. Android: установи APK. iPhone: веб-приложение через Safari, Поделиться → На экран Домой. APK подписан тестовым ключом, для обновления будущих APK может потребоваться переустановка.'
+          zip -q -1 -r Nikita-15-Windows.zip Nikita15 UPDATE.cmd
+          (cd dist && zip -qr ../Nikita-15-Web.zip .)
+          unzip -tq Nikita-15-Windows.zip
+          gh release create v15 Nikita-15-Windows.zip Nikita-15-Android.apk Nikita-15-Web.zip --target "$GITHUB_SHA" --title 'NIKITA HORROR 15 · Windows / Android' --notes 'Windows: распакуй весь ZIP и запусти Nikita15/NIKITA-Admin.exe. Android: установи APK. iPhone: веб-приложение через Safari, Поделиться → На экран Домой. APK подписан тестовым ключом, для обновления будущих APK может потребоваться переустановка.'
