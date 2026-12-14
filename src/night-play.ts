@@ -3,7 +3,7 @@ import {dairy} from './beta'
 import {hay} from './hay'
 import {equipment} from './cache'
 import {makeChest} from './relic'
-import {door} from './cycle'
+import {door,sign} from './cycle'
 import type {attachVoice} from './hunter-voices'
 import * as T from 'three'
 import { makeNavigation, type Bounds, type WalkSurface } from './night-navigation'
@@ -86,6 +86,7 @@ type Phase = 'idle' | 'preparing' | 'playing' | 'won' | 'lost'
 type Brain = 'patrol' | 'noise' | 'search' | 'chase' | 'lost' | 'stunned' | 'checking'
 
 export function attachNight(options: {
+  kit13: ReturnType<typeof import('./echo13').fieldKit>
   scene: T.Scene
   camera: T.PerspectiveCamera
   blockers: T.Box3[]
@@ -223,6 +224,24 @@ export function attachNight(options: {
   }
   const pen=level===1?hay(scene,options.blockers,options.occluders):undefined
   const glow=level===1?passage(scene):undefined
+  const shelter = new T.Box3(new T.Vector3(-13.08,-1,9.5),new T.Vector3(-6.92,4,14.58))
+  const safe=()=>level===2&&shelter.containsPoint(feet())
+  let sheltered=false
+  let tractorStage=0,warmUntil=0
+  const ignition=new T.Group()
+  if(level===1){
+    const board=new T.Mesh(new T.BoxGeometry(1.16,.9,.13),iron)
+    board.position.set(-14.86,1.44,10.92);scene.add(board)
+    sign(scene,'ТРАКТОР',-14.86,1.72,11,1.04)
+    const gold=new T.MeshBasicMaterial({color:0xffbb4e})
+    const loop=new T.Mesh(new T.TorusGeometry(.105,.026,6,14),gold)
+    loop.position.y=.12;ignition.add(loop)
+    const shaft=new T.Mesh(new T.BoxGeometry(.045,.26,.055),gold)
+    shaft.position.y=-.09;ignition.add(shaft)
+    const tooth=new T.Mesh(new T.BoxGeometry(.14,.06,.05),gold)
+    tooth.position.set(.05,-.2,0);ignition.add(tooth)
+    ignition.position.set(-14.86,1.34,11.06);scene.add(ignition)
+  }
   let removed=level===3
   const kit=level===1?equipment(scene,options.blockers,level):undefined
   let goatLine=0,ratReady=0,memoryUntil=0,releaseAt=0,ropeTied=false,goatReady=0,coinCount=0
@@ -348,6 +367,7 @@ export function attachNight(options: {
   let stamps=0
   const receipt=()=>ticket.slice(stamps).map(i=>'0'+i).join(' → ')
   function rewind(){
+    options.kit13.rewind()
     stamps=0
     options.placePlayer(0,10,0,0)
     options.sfx?.('receipt')
@@ -376,7 +396,7 @@ export function attachNight(options: {
 
   function notify(message: string, now = performance.now()) {
     feedback = message
-    feedbackUntil = now + 2100
+    feedbackUntil = now + (message.length>55?6000:2100)
   }
 
   function clearAmbient() {
@@ -451,7 +471,7 @@ export function attachNight(options: {
   const sideSample=new T.Vector3(),bodySample=new T.Vector3()
   function bodyVisible(from:T.Vector3){
     const base=feet()
-    if(pen?.inside(base))return false
+    if(safe()||pen?.inside(base))return false
     const height=eye().y-base.y<1.24?1.19:1.62
     const side=sideSample.set(from.z-base.z,0,base.x-from.x).normalize()
     const sample=bodySample
@@ -476,7 +496,7 @@ export function attachNight(options: {
   }
 
   function noise(source: T.Vector3, range: number, now: number) {
-    if(removed||feet().y< -2)return
+    if(removed||safe()||feet().y< -2)return
     if(phase==='playing')for(const a of pack){
       if(a.chasing||a.stun>now||horizontal(a.rig.group.position,source)>range)continue
       a.until=now+4200;a.target.copy(source);a.next=0
@@ -577,7 +597,7 @@ export function attachNight(options: {
 
   function start() {
     if (phase !== 'idle') return
-    nav = makeNavigation(layout.bounds, options.blockers, navStart, options.surfaceAt)
+    nav = makeNavigation(layout.bounds, level===2?options.blockers.concat(shelter):options.blockers, navStart, options.surfaceAt)
     if(level===1){
       const exclusion=[[-4.2,-5.8,8.2,6],[-9,3,4.6,4.2],[17.5,5.5,6.4,4.8],[-16.8,8.4,5.4,4.6],[4,14,4,3.6]]
       const closed=exclusion.map(([x,z,w,d])=>new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,4,z+d/2)))
@@ -774,6 +794,7 @@ export function attachNight(options: {
 
   function action(): Action | undefined {
     if (depart||ending || (phase !== 'preparing' && phase !== 'playing')) return
+    if(!hiddenAt){const extra=options.kit13.action(feet(),lookingAt,options.placePlayer,notify);if(extra)return extra}
     if(glow&&!hiddenAt){
       const p=feet(),below=p.y< -2
       if(p.y>6)return {label:'Спуститься по лестнице',act(){onRoof=false;options.placePlayer(16.5,-7.4,0,Math.PI)}}
@@ -955,10 +976,31 @@ export function attachNight(options: {
         notify(extra.def.itemName + ' в слоте ' + (slots.indexOf('extra_' + extra.def.id) + 1) + '.')
       } }
     }
+    if(level===1&&lookingAt(ignition.position,2.6,.57)&&tractorStage<2){
+      return {label:tractorStage?'Взять ключ зажигания':'Осмотреть щиток трактора',act(){
+        if(!tractorStage){notify('Сначала заправь трактор соляркой.');return}
+        ignition.visible=false;tractorStage=2;progress();playSound(510,.22)
+        notify('Ключ зажигания у тебя. Вернись к трактору.')
+      }}
+    }
+    if(level===1&&tractorStage&&lookingAt(new T.Vector3(7,.95,4.2),2.6,.9)){
+      if(tractorStage===1)return {label:'Найти ключ зажигания',act(){highlight(ignition.position);notify('У южной двери мастерской, на щитке снаружи.')}}
+      if(tractorStage===2)return {label:'Запустить двигатель',act(){
+        tractorStage=3;warmUntil=performance.now()+12000;progress()
+        options.sfx?.('engine');noise(feet(),42,performance.now());notify('Двигатель шумит. Продержись 12 секунд и вернись за руль.')
+      }}
+      if(performance.now()<warmUntil)return {label:'Прогрев · '+Math.ceil((warmUntil-performance.now())/1000)+' с',act(){}}
+      return {label:'Уехать на тракторе',act(){options.sfx?.('engine');end(true,'Никита выбрался с фермы на тракторе.')}}
+    }
     for (const extra of extras) {
       if (!extra.taken || !has('extra_' + extra.def.id)) continue
       sight.copy(position(extra.def.device)).y += .95
       if (!lookingAt(sight, 2.6, .9)) continue
+      if(extra.def.id==='tractor')return {label:'Заправить трактор',act(){
+        if(!huntStarted){notify('Дождись начала охоты.');return}
+        take('extra_tractor');tractorStage=1;progress();highlight(ignition.position)
+        notify('Теперь нужен ключ зажигания. Щиток снаружи у южной двери мастерской.')
+      }}
       if(layout.tide&&extra.def.id==='rope'&&!learned)return {label:'Проверить фал',act(){
         highlight(new T.Vector3(-19,1.17,3.48));notify('Прочти журнал на контейнере 03.')
       }}
@@ -1177,12 +1219,13 @@ export function attachNight(options: {
         }
         a.next=now+(sees?280:800)
       }
+      while(a.route.length&&horizontal(at,a.route[0])<.001)a.route.shift()
       const next=a.route[0]
       if(next){
         const diff=next.clone().sub(at),len=diff.length()
         const amount=Math.min(len,dt*(pursuing?a.spec.run:a.spec.walk))
         if(len>.001){at.addScaledVector(diff,amount/len);model.rotation.y=Math.atan2(diff.x,diff.z)}
-        if(len<=amount+.02)a.route.shift()
+        if(len<=amount)a.route.shift()
         a.travel+=amount
       }
       a.rig.pose(now*.001,a.travel,!!next,sees,now<a.until)
@@ -1206,6 +1249,11 @@ export function attachNight(options: {
 
     sight.copy(actor.position).y += rival.height * .78
     const target = feet()
+    if(safe()&&!sheltered){
+      brain='patrol';memoryUntil=interestUntil=0;route=[];nextRoute=0
+      hideWitnessed=false;patrol=waypoint()
+    }
+    sheltered=safe()
     delta.subVectors(target, sight)
     const distance = horizontal(target, actor.position)
     const angle = Math.cos(actor.rotation.y) * delta.z + Math.sin(actor.rotation.y) * delta.x
@@ -1354,16 +1402,18 @@ export function attachNight(options: {
       }
       nextRoute = now + (brain === 'chase' ? 280 : 720)
     }
+    while(route.length&&horizontal(actor.position,route[0])<.001)route.shift()
     const next = route[0]
     if (next) {
       delta.subVectors(next, actor.position)
       const left = Math.hypot(delta.x, delta.z)
-      if (left < .065) route.shift()
+      if (left < .001) route.shift()
       else {
         const pace = brain === 'chase' ? (level===2&&rival.kind==='asya'?3.32:rival.run) : rival.walk
         const amount = Math.min(left, pace * dt)
         actor.position.addScaledVector(delta, amount / left)
         actor.rotation.y = Math.atan2(delta.x, delta.z)
+        if(amount>=left)route.shift()
         travel += amount
       }
     }
@@ -1404,6 +1454,7 @@ export function attachNight(options: {
 
   function update(dt: number) {
     const clock=performance.now()
+    if(phase==='playing'||phase==='preparing')options.kit13.update(dt,feet(),name=>options.custom?.(name),notify)
     for(const [item,f] of falls){
       const offset=Math.max(0,.86-4.9*((clock-f.start)/1000)**2)
       item.position.y=f.y+offset
@@ -1460,7 +1511,7 @@ export function attachNight(options: {
     if(!rescue&&phase==='playing'&&now>=nextHint&&now>feedbackUntil&&!hiddenAt&&brain!=='chase'){
       const q=layout.quest?.[questIndex]
       const scan=level===4&&questIndex===1?scans.find(s=>s[0]===ticket[stamps]):undefined
-      const target=scan?new T.Vector3(scan[1],1.36,scan[2]):key?exit:has('extra_rope')?new T.Vector3(learned?12:-19,1,learned?-4.67:3.4):
+      const target=tractorStage===1?ignition.position:tractorStage>1||has('extra_tractor')?new T.Vector3(7,1,4.2):scan?new T.Vector3(scan[1],1.36,scan[2]):key?exit:has('extra_rope')?new T.Vector3(learned?12:-19,1,learned?-4.67:3.4):
         q?(has('quest_'+q.id)?position(q.device):layout.tide&&!powered?breaker:questItems[questIndex]?.object.position):
         slots.some(id=>id&&isPart(id))?rack:loot.find(i=>i.index<parts.length&&i.object.visible)?.object.position??rack
       if(target)highlight(target)
@@ -1600,7 +1651,7 @@ export function attachNight(options: {
         name,
         state: fitted.has(index) ? 'installed' : has('part' + index) ? 'carried' : 'missing',
       })) as { name: string, state: 'installed' | 'carried' | 'missing' }[]),
-      inventory: level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?(layout.quest?.[questIndex]?.hint??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
+      inventory: safe()?'Убежище · Ася сюда не войдёт':tractorStage===1?'Ключ · южная дверь мастерской':tractorStage===2?'Запусти двигатель трактора':tractorStage===3?(now<warmUntil?'Прогрев · '+Math.ceil((warmUntil-now)/1000)+' с':'Трактор готов · уезжай'):level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?options.kit13.hud(feet())+(layout.quest?.[questIndex]?.hint??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
         ? 'Побег: этап ' + Math.min(questIndex + 1, layout.quest.length) + '/' + layout.quest.length +
           (level===3?'':' · '+ammoName(rounds)+': '+rounds)
         : level===2 ? (key?'Ключ от двери · ':'Галерея / окно / гараж · ') +ammoName(rounds)+': '+rounds : '«Альфа»: ' + fitted.size + '/6 · '+ammoName(rounds)+': '+rounds +
@@ -1621,7 +1672,7 @@ export function attachNight(options: {
 
   return {
     start, update, action, useDart, hud,
-    extendPause(ms:number){deadline+=ms;memoryUntil+=ms;interestUntil+=ms;for(const a of pack){a.memory+=ms;a.until+=ms}},
+    extendPause(ms:number){if(warmUntil)warmUntil+=ms;deadline+=ms;memoryUntil+=ms;interestUntil+=ms;for(const a of pack){a.memory+=ms;a.until+=ms}},
     setPrepare(seconds: number) { if (phase === "preparing") deadline = performance.now() + seconds * 1000 },
     drinkAge:()=>performance.now()-drinkAt,
     hand(id:string){

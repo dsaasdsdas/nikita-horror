@@ -919,6 +919,10 @@ export function coast(){
  }
  for(let i=0;i<10;i++)for(const z of [9.5,14.5])box(-10,3.1+i*.11,z,6.1-i*.59,.12,.18,wood)
  box(-10,2.76,9.5,2,.66,.2,wood)
+ sign(scene,'УБЕЖИЩЕ',-10,2.76,9.37,1.94,'#83ffbc')
+ const green=new T.MeshBasicMaterial({color:0x42d795})
+ for(const s of [-1,1])box(-10+s*1.03,1.2,9.34,.08,2.4,.1,green)
+ box(-10,.025,9.72,1.92,.025,.11,green)
  box(-10,.009,12,6,.018,5,wood)
  box(-7.97,.26,12.86,1.39,.52,2.46,wood,true)
  box(-7.97,.6,12.86,1.36,.16,2.43,ivory)
@@ -954,7 +958,7 @@ export function coast(){
  if(scene.fog instanceof T.Fog)scene.fog.near=mist<.35?3:mist<.7?8:13
  const layout:NightLayout={
   bounds:{minX:-23.75,maxX:23.75,minZ:-15.75,maxZ:15.75},start:[0,12],hunter:[14,-6],
-  patrol:[[14,-6],[10,1],[13,11],[0,13],[-12,12],[-10,1],[-9,-7],[0,-7]],
+  patrol:[[14,-6],[10,1],[13,11],[0,13],[-10,7.8],[-10,1],[-9,-7],[0,-7]],
   supplies:[[3,3],[-3,9],[9,-4],[-9,-4]],bike:[0,0],gate:[0,-14],
   quest:[{id:'battery',itemName:'Аккумулятор',item:[10.73,8.08,.68],device:[-12,-2.69],deviceLabel:'Подключить питание маяка',hint:'На западе берег обслуживал электрик.',success:'Свет маяка заметили в море.'}],
   extras:[{id:'rope',itemName:'Фал',item:[7.33,8.36,.84],device:[12,-4.67],deviceLabel:'Привязать фал и ударить в колокол',success:'С катера услышали звон.'}],

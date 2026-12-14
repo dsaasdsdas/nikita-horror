@@ -5,7 +5,7 @@ export type WalkSurface = (x: number, z: number, height: number) => number | und
 
 export function makeNavigation(bounds: Bounds, blockers: Box3[], start: Vector3, surfaceAt?: WalkSurface) {
   const step = .5
-  const radius = .36
+  const radius = .30
   const width = Math.floor((bounds.maxX - bounds.minX) / step) + 1
   const depth = Math.floor((bounds.maxZ - bounds.minZ) / step) + 1
 
@@ -20,7 +20,7 @@ export function makeNavigation(bounds: Bounds, blockers: Box3[], start: Vector3,
   }
 
   function clear(from: Vector3, to: Vector3) {
-    const steps = Math.max(1, Math.ceil(from.distanceTo(to) / .18))
+    const steps = Math.max(1, Math.ceil(from.distanceTo(to) / .10))
     let floor = from.y
     for (let i = 0; i <= steps; i++) {
       const t = i / steps
@@ -101,7 +101,10 @@ export function makeNavigation(bounds: Bounds, blockers: Box3[], start: Vector3,
   function route(from: Vector3, to: Vector3): Vector3[] {
     if (clear(from, to)) return [to.clone()]
     const first = nearest(from, reachable, 1.2, true)
-    const last = nearest(to, reachable, 1.2, true)
+    // A player can stand closer to a wall than a full navigation cell.
+    // Approach from a reachable point, never append an invalid last segment.
+    const exact = nearest(to, reachable, 1.2, true)
+    const last = exact>=0 ? exact : nearest(to,reachable,2.1,false)
     if (first < 0 || last < 0) return []
 
     const previous = new Int32Array(points.length).fill(-1)
@@ -121,7 +124,7 @@ export function makeNavigation(bounds: Bounds, blockers: Box3[], start: Vector3,
       path.push(points[at])
     }
     path.reverse()
-    path.push(to)
+    if(exact>=0)path.push(to)
 
     const result: Vector3[] = []
     let anchor = from

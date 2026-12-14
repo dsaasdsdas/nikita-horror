@@ -1,3 +1,4 @@
+import {fieldKit} from './echo13'
 import {createRadio} from './radio'
 import {prepareView} from "./render-budget"
 import {tilesReady} from "./surfaces"
@@ -206,10 +207,10 @@ root.innerHTML = `
         <details class="secret-guide"><summary>Заметки Никиты · что можно проверить</summary>
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
-            'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», найди топливо для трактора или забери ключ у оглушённой Буси и открой калитку.',
-            'Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
-            'Канистра на ящике у костра. Дизель под вышкой. В сторожке за ней ключ на столе. Возвращайся на центральную тропу и иди к шлагбауму.',
-            'Касса вернёт тебя ко входу. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
+            'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
+            'Дом с зелёной рамой у входа — убежище. Ася туда не входит. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
+            'Пеленгатор на полке у первого указателя. Следы ведут к люку. Канистра на ящике у костра. Дизель под вышкой. В сторожке за ней ключ на столе. Возвращайся на центральную тропу и иди к шлагбауму.',
+            'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
         <p id="control-hint"  class="farm-keyboard"></p>
         <p class="farm-gestures">Слева движение, справа обзор. ${level===3?'Осмотр без ограничения времени.':'Кнопка «Атака» использует найденный заряд.'}</p>
@@ -624,7 +625,8 @@ async function boot() {
   const farm = level === 1 ? (await import('./farm')).createFarm() : undefined
   const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):level===3?m.forest():m.coast())
   const map = farm ?? other!
-  if(level===2)find('briefing').querySelector('h2')!.textContent+=' · '+map.scene.name
+  const kit13=fieldKit(level,map.scene,map.blockers,renderer,()=>settings.effectsOn?settings.effects*settings.volume:0,wallet.skin)
+  if(level<4)find('briefing').querySelector('h2')!.textContent+=' · '+map.scene.name
   batchScenery(map.scene)
   if(level<4)meadow(map.scene,map.blockers,!!farm,level===3)
   const layout = other?.layout ?? farmLayout
@@ -688,7 +690,7 @@ async function boot() {
 
   function finish(win: boolean, message: string, skipped = false) {
     clips.get('asya')?.pause()
-    radio.stop();for(const [id,s] of clips)if(id!=='loss')s.pause()
+    kit13.stop();radio.stop();for(const [id,s] of clips)if(id!=='loss')s.pause()
     root.classList.remove('spent','at-sea','is-hidden')
     started = false
     player.stop()
@@ -762,7 +764,7 @@ async function boot() {
 
   const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>settings.effectsOn?settings.effects*settings.volume:0)
   const clips=new Map<string,HTMLAudioElement>()
-  for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase']){
+  for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase','keeper','twig']){
     clips.set(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
     const input=find<HTMLInputElement>(name+'-file')
     if(!input)continue
@@ -773,7 +775,7 @@ async function boot() {
   }
   const voice = attachVoice(rival.name,subtitle,()=>settings.effectsOn?settings.effects*settings.volume:0)
   let lastFlash=-Infinity
-  const night = attachNight({
+  const night = attachNight({kit13,
     scene, camera, blockers, occluders, layout, level, rival,trio,
     fuelModel: "fuel" in map ? map.fuel.clone : undefined,
     surfaceAt: other?.surfaceAt,
@@ -872,11 +874,11 @@ async function boot() {
   quit.onclick=()=>{save();sessionStorage.removeItem('cycle-choice');location.href=location.pathname}
   function pauseSettings(){
     if(!started||pausedAt||!noteOverlay.hidden||document.querySelector('dialog[open]')||night.finished())return
-    pausedAt=performance.now();player.stop();quit.hidden=false
+    pausedAt=performance.now();kit13.stop();player.stop();quit.hidden=false
     root.classList.add('paused');show(form);overlay.scrollTop=0
     resumeNight=()=>{
       const diff=performance.now()-pausedAt
-      night.extendPause(diff);if(rising)rising+=diff
+      night.extendPause(diff);kit13.resume();if(rising)rising+=diff
       pausedAt=0;freeCursor=false;resumeNight=undefined
       overlay.hidden=true;quit.hidden=true;root.classList.remove('paused')
       player.start(!coarse)
