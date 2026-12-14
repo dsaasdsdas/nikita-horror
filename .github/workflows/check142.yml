@@ -1,0 +1,94 @@
+name: Launch Windows and Android 14.2
+on:
+  workflow_run:
+    workflows: ['Build Windows and Android 14.2']
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 7
+    steps:
+      - name: Download the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v14.2 --repo dsaasdsdas/nikita-horror -p Nikita-14.2-Windows.zip
+          7z x Nikita-14.2-Windows.zip -y | Out-Null
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Windows startup and the menu
+        run: |
+          $game = Start-Process -FilePath ".\Nikita14.2\NIKITA-Admin.exe" -ArgumentList "--enable-unsafe-swiftshader","--use-angle=swiftshader","--remote-debugging-address=127.0.0.1","--remote-debugging-port=9531" -PassThru
+          Start-Sleep 9
+          $game.Refresh()
+          if ($game.HasExited) { throw "Window closed on startup" }
+          $game | Select-Object ProcessName, Responding, MainWindowTitle
+          @'
+          const wait = n => new Promise(resolve=>setTimeout(resolve,n))
+          async function check(){
+            const tab=(await (await fetch('http://127.0.0.1:9531/json/list')).json()).find(x=>x.type==='page')
+            const ws=new WebSocket(tab.webSocketDebuggerUrl)
+            await new Promise(resolve=>ws.onopen=resolve)
+            let id=0
+            async function ev(expression){
+              return new Promise(resolve=>{
+                ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id===id)resolve(x.result.result.value)}
+                ws.send(JSON.stringify({id:++id,method:"Runtime.evaluate",params:{expression,returnByValue:true}}))
+              })
+            }
+            await ev("document.querySelector('#warning10 button')?.click()")
+            for(let i=0;i<60;i++){
+              await wait(1000)
+              if(await ev("!!document.querySelector('#new-game')?.offsetWidth && !!document.querySelector('#farm-view')?.width")){
+                console.log('WINDOWS MENU OK',await ev('document.body.innerText.slice(0,240)'))
+                ws.close();return
+              }
+            }
+            throw Error(await ev('document.body.innerText.slice(0,240)'))
+          }
+          check().catch(e=>{console.error(e);process.exit(1)})
+          '@ | Set-Content check.cjs
+          node check.cjs
+  android:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Download APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v14.2 --repo dsaasdsdas/nikita-horror -p Nikita-14.2-Android.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install Nikita-14.2-Android.apk
+            adb shell am start -W -n game.nikitahorror/.MainActivity
+            sleep 15
+            adb shell pidof game.nikitahorror
+            adb shell dumpsys activity activities | grep mResumedActivity | grep game.nikitahorror
+            adb shell uiautomator dump /sdcard/window.xml
+            adb pull /sdcard/window.xml android-ui.xml
+            adb shell screencap -p /sdcard/android.png
+            adb pull /sdcard/android.png android.png
+            adb logcat -d -s AndroidRuntime:E chromium:E > android-log.txt
+            if grep -q 'FATAL EXCEPTION' android-log.txt; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-launch
+          path: |
+            android.png
+            android-ui.xml
+            android-log.txt
