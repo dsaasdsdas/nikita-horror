@@ -153,7 +153,7 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
        if(tuning&&staticSound){
          const dist=Math.hypot(p.x-13,p.z+9)
          staticSound.volume=volume()*Math.min(.8,dist/27)*(p.y<0||heard?0:1)
-         if(!heard&&dist<5&&p.y>=0){heard=true;stop();sound('keeper');say('Лесник: ключ в сторожке за вышкой. По следам к бункеру не ходи. Я там не был.')}
+         if(!heard&&dist<5&&p.y>=0){heard=true;stop();sound('keeper141');say('Лесник: настрой вышку на девяносто два. Потом выходи на связь из сторожки.')}
        }
      }
      if(!ghost||!target||!screen)return

@@ -24,10 +24,10 @@ export function attachFarmPlayer(
 ) {
   const keys = new Set<string>()
   const bindings = options.keys
-  const motionKeys = new Set([bindings.forward, bindings.left, bindings.back, bindings.right,
-    bindings.sprint, bindings.crouch, bindings.view])
-  if(bindings.crouch==='ControlLeft')motionKeys.add('ControlRight')
-  if (bindings.sprint === 'ShiftLeft') motionKeys.add('ShiftRight')
+  const motionKey=(code:string)=>[bindings.forward,bindings.left,bindings.back,bindings.right,
+    bindings.sprint,bindings.crouch,bindings.view].includes(code)||
+    (bindings.crouch==='ControlLeft'&&code==='ControlRight')||
+    (bindings.sprint==='ShiftLeft'&&code==='ShiftRight')
   const feet = new T.Vector2(options.start[0], options.start[1])
   let floor = options.start[2] ?? 0
   const velocity = new T.Vector2()
@@ -139,7 +139,7 @@ export function attachFarmPlayer(
 
   document.addEventListener('keydown', event => {
     if (!active || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
-    if (motionKeys.has(event.code)) {
+    if (motionKey(event.code)) {
       event.preventDefault()
       keys.add(event.code)
     }

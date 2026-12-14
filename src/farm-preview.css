@@ -237,3 +237,4 @@ button:active, button[aria-pressed="true"] { background: #3c565c; }
   .farm-gestures { display: block; }
   .farm-keyboard { display: none; }
 }
+#farm-start.is-menu,#farm-start:has(#loop:not([hidden])){background:linear-gradient(90deg,#061012f7 0%,#071015db 32%,#07101525 68%,#07101505),linear-gradient(0deg,#0206098c,transparent 40%);background-blend-mode:normal}

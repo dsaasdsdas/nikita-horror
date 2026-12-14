@@ -1,6 +1,7 @@
+import {showcase,displays} from './showcase'
 import {fieldKit} from './echo13'
 import {createRadio} from './radio'
-import {prepareView} from "./render-budget"
+import {forestView,prepareView} from "./render-budget"
 import {tilesReady} from "./surfaces"
 import {flight} from './sky'
 import {batchScenery,meadow,underground} from './terrain'
@@ -144,7 +145,7 @@ root.innerHTML = `
   <div class="farm-touch" aria-label="Сенсорное управление">
     <button id="joystick" aria-label="Движение"><span></span></button>
     <div class="farm-actions">
-      <button id="view">Вид</button><button id="sprint">Бег</button><button id="crouch" aria-pressed="false">Присесть</button>
+      <button id="pause-touch" aria-label="Пауза и настройки">Ⅱ</button><button id="view">Вид</button><button id="sprint">Бег</button><button id="crouch" aria-pressed="false">Присесть</button>
       <button id="dart" ${level===3?'style="display:none"':''}>◎ Атака</button><button id="decoy" ${level>2?'style="display:none"':''}>Шаги</button><button id="discard">Бросить</button><button id="interact">Действие</button>
     </div>
   </div>
@@ -203,13 +204,13 @@ root.innerHTML = `
           ? 'Соберите «Альфу», заправьте трактор или заберите ключ у оглушённой Буси и откройте западную калитку.'
           : level === 2
             ? 'Вызови катер одним из двух сигналов. Дай свет маяком на западе или верни голос колоколу на востоке. Дождись катера и садись с края причала № 1. Ася слышит сигнал.'
-            : level===3?'В лагере слева возьми канистру. Заправь генератор у вышки справа. В сторожке за вышкой найди ключ от северного кордона.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
+            : level===3?'Ищи машину лесника у костра слева. Открой багажник и послушай запись. На кордон пропускают только после сеанса связи.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
         <details class="secret-guide"><summary>Заметки Никиты · что можно проверить</summary>
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
             'Слева от старта дом с зелёным крестом. Вход со стороны моря, за чертой безопасно. Ася туда не входит. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
-            'Пеленгатор на полке у первого указателя. Следы ведут к люку. Канистра на ящике у костра. Дизель под вышкой. В сторожке за ней ключ на столе. Возвращайся на центральную тропу и иди к шлагбауму.',
+            'Пеленгатор на полке у первого указателя. Введи цифры с кассеты на панели рядом с люком. Забери катушку за дверью. Вставь её в приёмник у вышки, выставь 92 МГц. Передай сигнал из сторожки. Подними шлагбаум и пройди за него. В сам бункер можно спуститься отдельно.',
             'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
         <p id="control-hint"  class="farm-keyboard"></p>
@@ -361,7 +362,7 @@ find('items').onclick=()=>{
 }
 find('leave-items').onclick=()=>show(menu)
 function show(panel: HTMLElement) {
-  inMenu=panel===menu||(inMenu&&[loop,form,collection].includes(panel))
+  inMenu=panel===menu||panel===loop||(inMenu&&[form,collection].includes(panel))
   menuPlayback()
   for (const candidate of [collection, menu, loop, story, controlsPanel, briefing, result, form]) candidate.hidden = candidate !== panel
   title.hidden = description.hidden = panel !== menu
@@ -423,7 +424,7 @@ window.addEventListener('keydown', event => {
   if (!pendingBinding || (form.hidden && controlsPanel.hidden) || event.repeat) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (!/^(KeyQ|Digit[123]|Numpad[123])$/.test(event.code) && event.code !== 'F2' && event.code !== 'Escape' && event.code !== 'Tab' && event.code !== 'Unidentified') {
+  if (!/^(KeyQ|KeyG|F8|Digit[123]|Numpad[123])$/.test(event.code) && event.code !== 'F2' && event.code !== 'Escape' && event.code !== 'Tab' && event.code !== 'Unidentified') {
     const previous = settings.keys[pendingBinding]
     const duplicate = controls.find(([key]) => key !== pendingBinding && settings.keys[key] === event.code)
     if (duplicate) settings.keys[duplicate[0]] = previous
@@ -443,7 +444,7 @@ form.addEventListener('submit', event => {
 })
 find('open-settings').addEventListener('click', () => show(form))
 find('controls-reset').addEventListener('click', () => {
-  settings.keys = { ...defaultKeys }
+  Object.assign(settings.keys,defaultKeys)
   save()
   refreshBindings()
 })
@@ -479,7 +480,11 @@ function endFilm(){
   save()
   show(ending?loop:controlsPanel)
 }
-find('cycle').onclick=()=>show(loop)
+find('cycle').onclick=()=>{
+  if(level===4){show(loop);return}
+  sessionStorage.setItem('cycle-choice','all')
+  location.reload()
+}
 find('loop-back').onclick=()=>{sessionStorage.removeItem('cycle-choice');location.reload()}
 for(const button of root.querySelectorAll<HTMLButtonElement>('[data-cycle]'))button.onclick=()=>{
   sessionStorage.setItem('cycle-choice',button.dataset.cycle==='2'?'all':button.dataset.cycle!)
@@ -502,7 +507,7 @@ for (const button of root.querySelectorAll<HTMLButtonElement>('[data-night]')) {
     if (night === level) { if(level===1)runFilm(false);else openBriefing(); return }
     currentNight = night
     save()
-    sessionStorage.setItem('nikita-auto-brief', '1')
+    sessionStorage.removeItem('nikita-auto-brief')
     location.href = location.pathname
   })
 }
@@ -764,7 +769,7 @@ async function boot() {
 
   const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>settings.effectsOn?settings.effects*settings.volume:0)
   const clips=new Map<string,HTMLAudioElement>()
-  for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase','keeper','twig']){
+  for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase','keeper141','twig',...(level===3?['code312','code123','code231']:[])]){
     clips.set(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
     const input=find<HTMLInputElement>(name+'-file')
     if(!input)continue
@@ -787,6 +792,8 @@ async function boot() {
     custom:name=>{
       if(name==='radio'){void radio.toggle();return true}
       if(name==='loss')radio.stop()
+      if(name.startsWith('code'))clips.get('keeper141')?.pause()
+      if(name==='keeper141'&&Array.from(clips).some(([id,a])=>id.startsWith('code')&&!a.paused))return true
       const clip=clips.get(name)
       if(!clip)return false
       if(name==='loss')clips.get('asya')?.pause()
@@ -874,6 +881,7 @@ async function boot() {
     },
   })
   let pausedAt=0,freeCursor=false,locked=false
+  find('pause-touch').onclick=pauseSettings
   const quit=find('quit-night')
   quit.onclick=()=>{save();sessionStorage.removeItem('cycle-choice');location.href=location.pathname}
   function pauseSettings(){
@@ -883,7 +891,7 @@ async function boot() {
     resumeNight=()=>{
       const diff=performance.now()-pausedAt
       night.extendPause(diff);kit13.resume();if(rising)rising+=diff
-      pausedAt=0;freeCursor=false;resumeNight=undefined
+      resetTiming();pausedAt=0;freeCursor=false;resumeNight=undefined
       overlay.hidden=true;quit.hidden=true;root.classList.remove('paused')
       player.start(!coarse)
     }
@@ -901,7 +909,7 @@ async function boot() {
   document.addEventListener('pointerlockchange',()=>{
     const had=locked;locked=document.pointerLockElement===canvas
     if(locked)freeCursor=false
-    if(had&&!locked&&!player.thirdPerson&&!freeCursor&&document.hasFocus())pauseSettings()
+    if(had&&!locked&&!player.thirdPerson&&!freeCursor&&!restoreMouse&&!night.hud().hidden&&document.hasFocus())pauseSettings()
   })
   if(import.meta.env.VITE_ADMIN==='1'&&night.admin){
     const panel=document.createElement('dialog')
@@ -1051,7 +1059,7 @@ async function boot() {
       planRect(-24,-16,24,16,level===2?'#60513e':'#19382c')
       if(level===2){planRect(-24,-16,24,-9,'#29526a');planRect(-1.5,-16,1.5,-9,'#aa8455')}
       for(const b of blockers)if(b.max.z> -9)planRect(b.min.x,b.min.z,b.max.x,b.max.z,'#797265')
-      for(const [x,z] of level===3?[[-12,8],[13,0],[13,-9],[0,-14]]:[[-12,-3],[12,-5],[0,-14]])planRect(x-.65,z-.5,x+.65,z+.5,'#ffcb71')
+      for(const [x,z] of level===3?[[-15,11],[-6,1],[13,0],[13,-9],[0,-14]]:[[-12,-3],[12,-5],[0,-14]])planRect(x-.65,z-.5,x+.65,z+.5,'#ffcb71')
     } else {
       planRect(bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ, '#18241f')
       for(const b of blockers)planRect(b.min.x,b.min.z,b.max.x,b.max.z,'#515756')
@@ -1112,7 +1120,7 @@ async function boot() {
     samples.length = 0
     sampledMs = 0
   }
-  document.addEventListener('visibilitychange', resetTiming)
+  document.addEventListener('visibilitychange', ()=>{resetTiming();if(document.hidden)pauseSettings()})
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault()
     renderer.setAnimationLoop(null)
@@ -1126,6 +1134,8 @@ async function boot() {
 
   let caption: ReturnType<typeof propCaption> | undefined
   let adaptiveScale=1
+  const backdrop=showcase(scene,level,()=>wallet.skin)
+  const mannequins=level===4?displays(scene,camera,blockers):undefined
   let lastMenuDraw=-Infinity
   function frame(now: number) {
     const elapsed = previous === undefined ? 0 : now - previous
@@ -1140,8 +1150,15 @@ async function boot() {
       return
     }
     if(!started&&overlay.hidden)return
-    if(!started&&now-lastMenuDraw<100)return
+    if(!started&&now-lastMenuDraw<66)return
     if(!started)lastMenuDraw=now
+    if(!started&&(!menu.hidden||!loop.hidden)){
+      farm?.animateHerd(now*.001)
+      layout.tide?.(now*.001,'',0,0)
+      layout.relay?.tick(.066,player.feet(),()=>{})
+      backdrop(renderer,camera.aspect,now*.001)
+      return
+    }
     if (started) {
       const dt = Math.min(elapsed / 1000, .05)
       farm?.animateHerd(now * .001)
@@ -1160,7 +1177,8 @@ async function boot() {
         }
         rising=0;root.classList.remove('rising');player.look(level===1?-.75:0,0);player.freeze(false);night.setPrepare(level===1?25:20);voice.hero(9)
       }
-      night.update(dt)
+      mannequins?.update(dt,player.feet())
+      night.update(dt,Math.min(elapsed/1000,.32))
       if(night.losing()&&started){
         root.classList.add('spent')
         hold(undefined,false,0)
@@ -1206,14 +1224,15 @@ async function boot() {
       if (label) prompt.textContent = (coarse ? 'Действие' : settings.keys.interact.replace(/^Key/, '')) + ' · ' + label
       if (find('night-timer').textContent !== state.timer) find('night-timer').textContent = state.timer
       if (find('inventory').textContent !== state.inventory) find('inventory').textContent = state.inventory
-      if(level===2){
+      if(level===2||layout.relay){
         const p=player.feet()
-        const inside=p.z>=9.5&&p.z<14.58&&p.x>-13.08&&p.x< -6.92
+        const inside=layout.relay?p.y<0:p.z>=9.5&&p.z<14.58&&p.x>-13.08&&p.x< -6.92
         shelterWay.hidden=inside
         camera.getWorldDirection(facing14)
-        const x=-10-p.x,z=8.95-p.z
+        const [gx,gz]=layout.relay?.goal()??[-10,8.95]
+        const x=gx-p.x,z=gz-p.z
         const turn=Math.atan2(facing14.x*z-facing14.z*x,facing14.x*x+facing14.z*z)
-        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+'  Убежище · '+Math.ceil(Math.hypot(x,z))+' м'
+        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+(level===3?'  К цели':'  Убежище · '+Math.ceil(Math.hypot(x,z))+' м')
         if(shelterWay.textContent!==label)shelterWay.textContent=label
       }
       const ids=state.quick.map(x=>x?.id??'').join(',')
@@ -1263,9 +1282,10 @@ async function boot() {
 
   renderer.setAnimationLoop(frame)
   if (import.meta.env.DEV) {
-    Object.assign(window, { __nikita: { night, player, camera, scene, layout, interact, three: T, playerFeet: () => player.feet() } })
+    Object.assign(window, { __nikita: { mannequins, night, player, camera, scene, layout, interact, three: T, playerFeet: () => player.feet() } })
   }
   await propsReady
+  if(level===3)forestView(scene)
   if(level===1||level===2)prepareView(scene,camera,blockers,level===1)
   await tilesReady()
   if(!await verified)throw new Error("Не удалось проверить ресурсы.")

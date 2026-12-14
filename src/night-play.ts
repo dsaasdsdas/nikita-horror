@@ -36,6 +36,7 @@ export type QuestStep = {
   hint: string
 }
 export type NightLayout = {
+  relay?:ReturnType<typeof import('./relay').relay>
   tide?:(seconds:number,method:string,elapsed:number,depart:number)=>void
   bounds: Bounds
   start: Point
@@ -813,6 +814,13 @@ export function attachNight(options: {
   function action(): Action | undefined {
     if (depart||ending || (phase !== 'preparing' && phase !== 'playing')) return
     if(!hiddenAt){const extra=options.kit13.action(feet(),lookingAt,options.placePlayer,notify);if(extra)return extra}
+    if(layout.relay){
+      const task=layout.relay.action(lookingAt,feet(),notify,id=>{
+        if(id.startsWith('code'))options.custom?.(id)
+        else options.sfx?.(id)
+      })
+      if(task)return task
+    }
     if(glow&&!hiddenAt){
       const p=feet(),below=p.y< -2
       if(p.y>6)return {label:'Спуститься по лестнице',act(){onRoof=false;options.placePlayer(16.5,-7.4,0,Math.PI)}}
@@ -1470,8 +1478,12 @@ export function attachNight(options: {
     for(const a of pack)a.rig.group.visible=!removed
   }
 
-  function update(dt: number) {
+  function update(dt: number,visualDt=dt) {
     const clock=performance.now()
+    if(phase==='playing'&&layout.relay){
+      layout.relay.tick(visualDt,feet(),()=>end(true,'Вы вышли за кордон.'))
+      if(phase!=='playing')return
+    }
     if(beats&&clock>=footfall&&phase==='playing'){
       options.sfx?.('distant_step');footfall=clock+340;beats--
     }
@@ -1532,7 +1544,8 @@ export function attachNight(options: {
     if(!rescue&&phase==='playing'&&now>=nextHint&&now>feedbackUntil&&!hiddenAt&&brain!=='chase'){
       const q=layout.quest?.[questIndex]
       const scan=level===4&&questIndex===1?scans.find(s=>s[0]===ticket[stamps]):undefined
-      const target=tractorStage===1?ignition.position:tractorStage>1||has('extra_tractor')?new T.Vector3(7,1,4.2):scan?new T.Vector3(scan[1],1.36,scan[2]):key?exit:has('extra_rope')?new T.Vector3(learned?12:-19,1,learned?-4.67:3.4):
+      const point=layout.relay?.goal()
+      const target=point?new T.Vector3(point[0],1,point[1]):tractorStage===1?ignition.position:tractorStage>1||has('extra_tractor')?new T.Vector3(7,1,4.2):scan?new T.Vector3(scan[1],1.36,scan[2]):key?exit:has('extra_rope')?new T.Vector3(learned?12:-19,1,learned?-4.67:3.4):
         q?(has('quest_'+q.id)?position(q.device):layout.tide&&!powered?breaker:questItems[questIndex]?.object.position):
         slots.some(id=>id&&isPart(id))?rack:loot.find(i=>i.index<parts.length&&i.object.visible)?.object.position??rack
       if(target)highlight(target)
@@ -1664,7 +1677,7 @@ export function attachNight(options: {
       state: (index < questIndex ? 'installed' : has('quest_' + step.id) ? 'carried' : 'missing') as 'installed' | 'carried' | 'missing',
     }))
     return {
-      timer: depart?'Отходим от берега':rescue?(now-called<6000?'Катер подходит':'К причалу № 1 · сесть на катер')+' · '+remaining+' с':level===3&&phase==='playing'?'Свободный осмотр':(phase === 'preparing' ? 'Подготовка ' : '') +
+      timer: depart?'Отходим от берега':rescue?(now-called<6000?'Катер подходит':'К причалу № 1 · сесть на катер')+' · '+remaining+' с':level===3&&phase==='playing'?'Радиомаяк · '+((layout.relay?.stage()??0)+1)+'/9':(phase === 'preparing' ? 'Подготовка ' : '') +
         Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0'),
       quick,
       selected,
@@ -1672,7 +1685,7 @@ export function attachNight(options: {
         name,
         state: fitted.has(index) ? 'installed' : has('part' + index) ? 'carried' : 'missing',
       })) as { name: string, state: 'installed' | 'carried' | 'missing' }[]),
-      inventory: safe()?'Убежище · Ася сюда не войдёт':tractorStage===1?'Ключ · южная дверь мастерской':tractorStage===2?'Запусти двигатель трактора':tractorStage===3?(now<warmUntil?'Прогрев · '+Math.ceil((warmUntil-now)/1000)+' с':'Трактор готов · уезжай'):level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?options.kit13.hud(feet())+(layout.quest?.[questIndex]?.hint??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
+      inventory: safe()?'Убежище · Ася сюда не войдёт':tractorStage===1?'Ключ · южная дверь мастерской':tractorStage===2?'Запусти двигатель трактора':tractorStage===3?(now<warmUntil?'Прогрев · '+Math.ceil((warmUntil-now)/1000)+' с':'Трактор готов · уезжай'):level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?options.kit13.hud(feet())+(feet().y< -2?'Бункер · выход по лестнице':layout.relay?.hint(feet())??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
         ? 'Побег: этап ' + Math.min(questIndex + 1, layout.quest.length) + '/' + layout.quest.length +
           (level===3?'':' · '+ammoName(rounds)+': '+rounds)
         : level===2 ? (key?'Ключ от двери · ':'Галерея / окно / гараж · ') +ammoName(rounds)+': '+rounds : '«Альфа»: ' + fitted.size + '/6 · '+ammoName(rounds)+': '+rounds +
@@ -1693,7 +1706,45 @@ export function attachNight(options: {
 
   return {
     start, update, action, useDart, hud, decoy,
-    extendPause(ms:number){if(decoyReady)decoyReady+=ms;if(warmUntil)warmUntil+=ms;deadline+=ms;memoryUntil+=ms;interestUntil+=ms;for(const a of pack){a.memory+=ms;a.until+=ms}},
+    extendPause(ms:number){
+      const shift=(t:number)=>t?t+ms:t
+      if(crateAnim)crateAnim.start+=ms
+      if(install)install.time+=ms
+      if(lightEvent)lightEvent.until+=ms
+      if(ending)lossTime+=ms
+      for(const f of falls.values())f.start+=ms
+      footfall=shift(footfall)
+      milkTime=shift(milkTime)
+      deadline+=ms
+      decoyReady=shift(decoyReady)
+      warmUntil=shift(warmUntil)
+      memoryUntil=shift(memoryUntil)
+      interestUntil=shift(interestUntil)
+      called=shift(called)
+      depart=shift(depart)
+      lastRing=shift(lastRing)
+      releaseAt=shift(releaseAt)
+      stunnedUntil=shift(stunnedUntil)
+      protectedUntil=shift(protectedUntil)
+      nextAttack=shift(nextAttack)
+      nextHint=shift(nextHint)
+      nextAmbient=shift(nextAmbient)
+      nextRoute=shift(nextRoute)
+      nextPatrol=shift(nextPatrol)
+      checkStart=shift(checkStart)
+      nextCall=shift(nextCall)
+      nextStep=shift(nextStep)
+      patrolStuckAt=shift(patrolStuckAt)
+      silhouetteUntil=shift(silhouetteUntil)
+      feedbackUntil=shift(feedbackUntil)
+      ratReady=shift(ratReady)
+      goatReady=shift(goatReady)
+      rareAt=shift(rareAt)
+      haloUntil=shift(haloUntil)
+      bellUntil=shift(bellUntil)
+      drinkAt=shift(drinkAt)
+      for(const a of pack){a.memory=shift(a.memory);a.until=shift(a.until);a.stun=shift(a.stun);a.next=shift(a.next)}
+    },
     setPrepare(seconds: number) { if (phase === "preparing") deadline = performance.now() + seconds * 1000 },
     drinkAge:()=>performance.now()-drinkAt,
     hand(id:string){

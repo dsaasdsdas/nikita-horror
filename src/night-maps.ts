@@ -1,3 +1,4 @@
+import {relay} from './relay'
 import {board} from './forest14'
 import {marine as marineSurface,tile,shopFinish,cartonLabels} from './surfaces'
 import { ruralProps } from './rural'
@@ -912,9 +913,13 @@ export function coast(){
  for(const x of [-13,-7])box(x,1.55,12,.18,3.1,5,wood,true)
  box(-10,1.55,14.5,6.1,3.1,.18,wood,true)
  for(const side of [-1,1]){
-   box(-10+side*1.98,1.55,9.5,2.04,3.1,.18,wood,true)
+   const center=-10+side*1.98
+   box(center,.52,9.5,2.04,1.04,.18,wood,true)
+   box(center,2.71,9.5,2.04,.78,.18,wood,true)
+   for(const edge of [-1,1])box(center+edge*.91,1.68,9.5,.22,1.28,.18,wood,true)
+   box(center,1.04,9.5,1.8,.1,.36,wood,true)
    box(-10+side*1.57,3.62,12,3.45,.18,5.6,tar).rotation.z=-side*.35
-   box(-10+side*1.97,1.72,9.38,1.21,1.12,.08,glow)
+
    box(-10+side*1.97,1.72,9.32,.07,1.14,.08,wood)
    box(-10+side*1.97,1.72,9.32,1.24,.07,.08,wood)
  }
@@ -1026,12 +1031,14 @@ export function forest(){
  for(let i=-14;i<=14;i++)for(let j=-13;j<=13;j++){
   const x=i*3+rand()*1.8,z=j*3+rand()*1.8
   if(Math.abs(x)<24&&Math.abs(z)<17&&(Math.abs(x)<3||Math.abs(z-4)<2.7||Math.abs(x-13)<5&&z> -13||Math.abs(x+12)<6&&z>0))continue
+  if(x> -9&&x< -3&&z> -3&&z<3||x>2&&x<5&&z>7&&z<11)continue
   trees.push([x,z,.7+rand()*.78])
   if(Math.abs(x)<23&&Math.abs(z)<16)blockers.push(new T.Box3(new T.Vector3(x-.24,0,z-.24),new T.Vector3(x+.24,5,z+.24)))
  }
  for(let k=0;k<4;k++){
   const g=k?new T.ConeGeometry(2.2-k*.35,3.8,7):new T.CylinderGeometry(.13,.21,4,6)
   const batch=new T.InstancedMesh(g,k?pine:bark,trees.length)
+  batch.userData.trees=true
   trees.forEach(([x,z,r],i)=>{
     batch.setMatrixAt(i,new T.Matrix4().makeScale(r,r,r).setPosition(x,(k?2.45+k*1.25:2)*r,z))
     batch.setColorAt(i,new T.Color().setScalar(.65+rand()*.65))
@@ -1047,11 +1054,11 @@ export function forest(){
   const a=i*Math.PI/5
   box(-12+Math.cos(a)*.69,.13,5+Math.sin(a)*.69,.39,.26,.38,steel).rotation.y=a
   const fire=new T.Mesh(new T.ConeGeometry(.15,.35+rand()*.55,5),i%2?lit:rust)
-  fire.position.set(-12+.28*Math.sin(a),.33,5+.28*Math.cos(a));scene.add(fire)
+  fire.name="ember";fire.position.set(-12+.28*Math.sin(a),.33,5+.28*Math.cos(a));scene.add(fire)
  }
  lamp(-12,1,5,0xff882e,16)
  box(-12,.35,8,2,.7,1,bark,true)
- board(scene,'ГСМ',-12,.4,8.52,1)
+ board(scene,'ЖУРНАЛ',-12,.4,8.52,1)
  // Вышка и дизель
  for(const x of [11,15])for(const z of [-2,2]){
   box(x,3,z,.29,6,.29,bark,true)
@@ -1063,7 +1070,7 @@ export function forest(){
  box(13,8.22,0,5,.26,5,steel)
  box(13,.59,0,2.2,1.18,1.3,rust,true)
  for(let i=0;i<7;i++)box(12.25+i*.12,.49,.67,.06,.65,.05,steel)
- board(scene,'ДИЗЕЛЬ',13.49,.86,.69,1)
+ board(scene,'РАДИО',13.49,.86,.69,1)
  lamp(13,2.8,1,0xffb55e,12)
  // Сторожка
  box(13,1.5,-11,6,3,.25,bark,true)
@@ -1079,19 +1086,14 @@ export function forest(){
  }
  box(0,3.36,-14,5,.73,.4,bark)
  board(scene,'КОРДОН  17',0,3.36,-13.77,3.4)
- box(0,1,-14,4,.34,.23,rust,true)
- for(let i=-3;i<=3;i++)box(i*.55,1,-13.87,.21,.33,.04,lit).rotation.z=-.42
- for(const [z,label] of [[9,'← ЛАГЕРЬ    ВЫШКА →'],[3,'КОРДОН ↑   КЛЮЧ →']] as const){
+ for(const [z,label] of [[9,'← МАШИНА    ВЫШКА →'],[3,'КОРДОН ↑   СВЯЗЬ →']] as const){
   box(1.7,1,z,.16,2,.16,bark,true)
   box(1.7,1.61,z,3,.64,.18,bark)
   board(scene,label,1.7,1.61,z+.11,2.9)
-  board(scene,z===9?'← ВЫШКА    ЛАГЕРЬ →':'← КЛЮЧ    КОРДОН ↓',1.7,1.61,z-.11,2.9,Math.PI)
+  board(scene,z===9?'← ВЫШКА    МАШИНА →':'← СВЯЗЬ    КОРДОН ↓',1.7,1.61,z-.11,2.9,Math.PI)
  }
  const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[0,0],patrol:[[0,0],[0,6]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
- quest:[
- {id:'fuel',itemName:'Канистра',item:[-12,8,.71],device:[13,.72],deviceLabel:'Запустить дизель',success:'Питание есть.',hint:'Лагерь слева → дизель под вышкой справа'},
- {id:'pass',itemName:'Ключ кордона',item:[13,-9,.81],device:[0,-13.8],deviceLabel:'Открыть шлагбаум',success:'Никита выбрался из леса.',hint:'Ключ за вышкой → шлагбаум на севере'}
- ]}
+ relay:relay(scene,blockers),quest:[]}
  scene.updateMatrixWorld(true)
  return {...map,layout,surfaceAt:undefined}
 }

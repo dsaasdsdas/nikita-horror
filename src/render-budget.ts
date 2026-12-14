@@ -190,7 +190,19 @@ function ambience(scene:T.Scene,farm:boolean){
  }
 }
 
-export function prepareView(scene:T.Scene,camera:T.PerspectiveCamera,boxes:T.Box3[],farm:boolean){
+export function forestView(scene:T.Scene){
+ const view=new T.Frustum(),vp=new T.Matrix4()
+ const batches=scene.children.filter((o):o is T.InstancedMesh=>o instanceof T.InstancedMesh&&
+    (o.userData.trees||o.name==='meadow')).map(trimInstances)
+ scene.onBeforeRender=(_renderer,_scene,camera)=>{
+   view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   const range=scene.fog instanceof T.Fog?scene.fog.far:38
+   for(const run of batches)run(view,camera,range,range<=25)
+ }
+}
+
+export function prepareView(scene:T.Scene,mainCamera:T.PerspectiveCamera,boxes:T.Box3[],farm:boolean){
+ let camera=mainCamera
  patina(scene,boxes,farm)
  dressing(scene,farm)
  propBatches(scene)
@@ -223,7 +235,8 @@ export function prepareView(scene:T.Scene,camera:T.PerspectiveCamera,boxes:T.Box
    }
    return false
  }
- scene.onBeforeRender=()=>{
+ scene.onBeforeRender=(_renderer,_scene,active)=>{
+   camera=active instanceof T.PerspectiveCamera?active:mainCamera
    vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
    view.setFromProjectionMatrix(vp)
    const range=scene.fog instanceof T.Fog?scene.fog.far:38
