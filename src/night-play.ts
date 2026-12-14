@@ -339,6 +339,20 @@ export function attachNight(options: {
   const extras: { def: ExtraEscape; object: T.Group; taken: boolean }[] = []
   const questItems: { def: QuestStep; object: T.Group; taken: boolean }[] = []
   let questIndex = 0
+  const scans=[[1,-9,-2.22],[4,3.3,4.38],[6,11,6.18]]
+  const ticket=[1,4,6]
+  if(level===4)for(let i=2;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[ticket[i],ticket[j]]=[ticket[j],ticket[i]]
+  }
+  let stamps=0
+  const receipt=()=>ticket.slice(stamps).map(i=>'0'+i).join(' → ')
+  function rewind(){
+    stamps=0
+    options.placePlayer(0,10,0,0)
+    options.sfx?.('receipt')
+    notify('03:00 · Снова у входа. Пробей чек по рядам '+receipt())
+  }
   let keyObject: T.Group | undefined
   let noteObject: T.Group | undefined
   let hideWitnessed = false
@@ -645,7 +659,7 @@ export function attachNight(options: {
         mesh(object, new T.BoxGeometry(.05, .02, .02), amber, -.03, -.12, 0)
       }
       place(object, def.itemName, .32, def.id === 'garage')
-      if(layout.tide)object.position.copy(position(def.item))
+      if(layout.tide||level===3)object.position.copy(position(def.item))
       extras.push({ def, object, taken: false })
     }
     for (const def of layout.quest ?? []) {
@@ -664,7 +678,7 @@ export function attachNight(options: {
         mesh(object, new T.BoxGeometry(.05, .025, .025), amber, -.04, -.17, 0)
       }
       place(object, def.itemName, .31, def.id === 'winch' || def.id === 'bikekey')
-      if(layout.tide)object.position.copy(position(def.item))
+      if(layout.tide||level===3)object.position.copy(position(def.item))
       questItems.push({ def, object, taken: false })
     }
     if (layout.keySpots?.length) {
@@ -860,7 +874,7 @@ export function attachNight(options: {
     if(level===4&&lookingAt(new T.Vector3(0,2.55,-12.35),3.7,.42)){
       return {label:'Проверить табло',act(){
         options.sfx?.('receipt')
-        notify('Смена 03:00. Ключ за четвёртым рядом, батарея за первым.')
+        notify('Смена 03:00. Ключ за шестым рядом, батарея за первым.')
       }}
     }
     if(level===1&&lookingAt(bell.position.clone().setY(1.06),2.6,.32))return {label:'Позвонить · отвлечь искателя',act(){
@@ -887,6 +901,17 @@ export function attachNight(options: {
         notify(item.def.itemName + ' в слоте ' + (slots.indexOf('quest_' + item.def.id) + 1) + '.')
       } }
     }
+    if(level===4&&questIndex===1&&stamps<3){
+      for(const [id,x,z] of scans){
+        if(lookingAt(new T.Vector3(x,1.36,z),2.6,.6))return {label:'Пробить чек · 0'+id,act(){
+          if(id!==ticket[stamps]){rewind();return}
+          stamps++;progress();options.sfx?.('receipt')
+          notify(stamps===3?'Петля разорвана. С ключом к выходу!':'Далее · '+receipt())
+        }}
+      }
+      if(lookingAt(exit.clone().setY(1),2.6,.8))return {label:'Сверить чек',act(){notify('Остались ряды '+receipt())}}
+      return
+    }
     const step = layout.quest?.[questIndex]
     if (step) {
       sight.copy(position(step.device)).y += .95
@@ -900,6 +925,7 @@ export function attachNight(options: {
           take('quest_' + step.id)
           progress()
           questIndex++
+          if(level===4&&questIndex===1){rewind();return}
           if(signal&&step.id==='battery'){
             signal.visible=true
             options.sfx?.('rail')
@@ -1334,7 +1360,7 @@ export function attachNight(options: {
       const left = Math.hypot(delta.x, delta.z)
       if (left < .065) route.shift()
       else {
-        const pace = brain === 'chase' ? rival.run : rival.walk
+        const pace = brain === 'chase' ? (level===2&&rival.kind==='asya'?3.32:rival.run) : rival.walk
         const amount = Math.min(left, pace * dt)
         actor.position.addScaledVector(delta, amount / left)
         actor.rotation.y = Math.atan2(delta.x, delta.z)
@@ -1433,7 +1459,8 @@ export function attachNight(options: {
     }
     if(!rescue&&phase==='playing'&&now>=nextHint&&now>feedbackUntil&&!hiddenAt&&brain!=='chase'){
       const q=layout.quest?.[questIndex]
-      const target=key?exit:has('extra_rope')?new T.Vector3(learned?12:-19,1,learned?-4.67:3.4):
+      const scan=level===4&&questIndex===1?scans.find(s=>s[0]===ticket[stamps]):undefined
+      const target=scan?new T.Vector3(scan[1],1.36,scan[2]):key?exit:has('extra_rope')?new T.Vector3(learned?12:-19,1,learned?-4.67:3.4):
         q?(has('quest_'+q.id)?position(q.device):layout.tide&&!powered?breaker:questItems[questIndex]?.object.position):
         slots.some(id=>id&&isPart(id))?rack:loot.find(i=>i.index<parts.length&&i.object.visible)?.object.position??rack
       if(target)highlight(target)
@@ -1573,7 +1600,7 @@ export function attachNight(options: {
         name,
         state: fitted.has(index) ? 'installed' : has('part' + index) ? 'carried' : 'missing',
       })) as { name: string, state: 'installed' | 'carried' | 'missing' }[]),
-      inventory: layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
+      inventory: level===4&&questIndex===1&&stamps<3?'Чек · '+receipt():level===3?(layout.quest?.[questIndex]?.hint??'Кордон открыт'):layout.tide?(rescue?'Причал № 1':'Маяк или колокол')+' · Дротик '+rounds:(kit?.equipped?kit.title+' · ':kit?.found?'Ключ от ящика · ':'')+(layout.quest
         ? 'Побег: этап ' + Math.min(questIndex + 1, layout.quest.length) + '/' + layout.quest.length +
           (level===3?'':' · '+ammoName(rounds)+': '+rounds)
         : level===2 ? (key?'Ключ от двери · ':'Галерея / окно / гараж · ') +ammoName(rounds)+': '+rounds : '«Альфа»: ' + fitted.size + '/6 · '+ammoName(rounds)+': '+rounds +

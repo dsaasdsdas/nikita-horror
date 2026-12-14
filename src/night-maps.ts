@@ -613,8 +613,13 @@ export function createJunction(store:boolean){
         }
       }
       box(x,1.07,z+2.2,1.66,2.14,.11,section%2?red:teal)
-      sign(scene,aisles[section],x,1.78,z+2.27,1.58)
-      sign(scene,'0'+(section+1),x,.99,z+2.27,.74,'#ffc079')
+      sign(scene,aisles[section],x,1.92,z+2.27,1.58)
+      sign(scene,'0'+(section+1),x,.86,z+2.27,.74,'#ffc079')
+      if([0,3,5].includes(section)){
+        box(x,1.36,z+2.28,.75,.46,.18,black)
+        box(x,1.29,z+2.38,.54,.04,.02,amber)
+        sign(scene,'ЧЕК  0'+(section+1),x,1.44,z+2.39,.65,'#ffb363')
+      }
       section++
     }
     box(-3.9,.46,8.2,4.6,.92,1.45,wood,true)
@@ -741,7 +746,7 @@ export function coast(){
  const bound=(x:number,z:number,w:number,d:number,h=3)=>blockers.push(new T.Box3(new T.Vector3(x-w/2,-1,z-d/2),new T.Vector3(x+w/2,h,z+d/2)))
  box(0,-.23,6,54,.43,30,marineSurface(0x887055)).userData.terrain=true
  const sea=new T.MeshBasicMaterial({map:tile("sea",11,5),vertexColors:true})
- const water=shape(new T.PlaneGeometry(110,48,88,36),sea,0,-.31,-31)
+ const water=shape(new T.PlaneGeometry(180,48,88,36),sea,0,-.31,-31)
  water.rotation.x=-Math.PI/2
  const pos=water.geometry.getAttribute('position')
  const ripple=new T.BufferAttribute(new Float32Array(pos.count*3),3).setUsage(T.DynamicDrawUsage)
@@ -885,7 +890,8 @@ export function coast(){
  props.scatter('shrub_03',Array.from({length:34},(_,i)=>[i*1.32-22,14.7,.8+Math.sin(i)*.28,i]))
  // The landward side of the port.
  const field=new T.MeshLambertMaterial({color:0x626137})
- box(0,-.17,34,96,.27,37,field)
+ box(0,-.19,40,190,.27,99,field)
+ box(0,-.65,-41,190,.32,78,marineSurface(0x193e54))
  const ridge=new T.Group();scene.add(ridge);ridge.name='ridge'
  const rock=new T.MeshBasicMaterial({color:0x2a3749,fog:false}),snow=new T.MeshBasicMaterial({color:0x8c9eb2,fog:false})
  for(let i=-6;i<=6;i++){
@@ -980,4 +986,92 @@ export function coast(){
  layout.tide!(0,'',0,0)
  scene.updateMatrixWorld(true)
  return {...map,layout,surfaceAt:undefined,propsReady:props.ready()}
+}
+
+// Кордон 17. Тропы от поляны расходятся к лагерю и пожарной вышке.
+export function forest(){
+ const map=createLocation(0x152931,39)
+ const {scene,box,lamp,blockers}=map
+ const bark=marineSurface(0x56372b),pine=marineSurface(0x254437),rust=marineSurface(0xa04322)
+ const steel=marineSurface(0x344048),sand=marineSurface(0xb78b4b)
+ const lit=new T.MeshBasicMaterial({color:0xffce81})
+ const ground=box(0,-.18,0,132,.34,132,new T.MeshLambertMaterial({map:tile('coat',35,35),color:0x54603b}))
+ ground.userData.terrain=true
+ const trail=new T.MeshLambertMaterial({map:tile('coat',6,2),color:0x997755})
+ for(const [x,z,w,d] of [[0,0,2.4,32],[0,4,30,2],[13,-1,2,12],[-12,6,2,5]]){
+   box(x,-.008,z,w,.012,d,trail).userData.terrain=true
+ }
+ let seed=171
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ const trees:number[][]=[]
+ for(let i=-14;i<=14;i++)for(let j=-13;j<=13;j++){
+  const x=i*3+rand()*1.8,z=j*3+rand()*1.8
+  if(Math.abs(x)<24&&Math.abs(z)<17&&(Math.abs(x)<3||Math.abs(z-4)<2.7||Math.abs(x-13)<5&&z> -13||Math.abs(x+12)<6&&z>0))continue
+  trees.push([x,z,.7+rand()*.78])
+  if(Math.abs(x)<23&&Math.abs(z)<16)blockers.push(new T.Box3(new T.Vector3(x-.24,0,z-.24),new T.Vector3(x+.24,5,z+.24)))
+ }
+ for(let k=0;k<4;k++){
+  const g=k?new T.ConeGeometry(2.2-k*.35,3.8,7):new T.CylinderGeometry(.13,.21,4,6)
+  const batch=new T.InstancedMesh(g,k?pine:bark,trees.length)
+  trees.forEach(([x,z,r],i)=>{
+    batch.setMatrixAt(i,new T.Matrix4().makeScale(r,r,r).setPosition(x,(k?2.45+k*1.25:2)*r,z))
+    batch.setColorAt(i,new T.Color().setScalar(.65+rand()*.65))
+  })
+  scene.add(batch)
+ }
+ // Лагерь
+ for(const x of [-15,-10]){
+  for(const s of [-1,1])box(x+s*.84,1,1,2.72,.12,3.4,sand).rotation.z=-s*.85
+  box(x,.8,1,.09,1.6,3,bark,true)
+ }
+ for(let i=0;i<10;i++){
+  const a=i*Math.PI/5
+  box(-12+Math.cos(a)*.69,.13,5+Math.sin(a)*.69,.39,.26,.38,steel).rotation.y=a
+  const fire=new T.Mesh(new T.ConeGeometry(.15,.35+rand()*.55,5),i%2?lit:rust)
+  fire.position.set(-12+.28*Math.sin(a),.33,5+.28*Math.cos(a));scene.add(fire)
+ }
+ lamp(-12,1,5,0xff882e,16)
+ box(-12,.35,8,2,.7,1,bark,true)
+ sign(scene,'ГСМ',-12,.4,8.52,1)
+ // Вышка и дизель
+ for(const x of [11,15])for(const z of [-2,2]){
+  box(x,3,z,.29,6,.29,bark,true)
+  box(x,3,0,.16,.17,7,bark).rotation.x=.94
+ }
+ box(13,6,0,5,.34,5,bark)
+ box(13,7.1,0,4.2,2,4.2,rust)
+ box(13,7.3,2.12,3.8,.66,.05,lit)
+ box(13,8.22,0,5,.26,5,steel)
+ box(13,.59,0,2.2,1.18,1.3,rust,true)
+ for(let i=0;i<7;i++)box(12.25+i*.12,.49,.67,.06,.65,.05,steel)
+ sign(scene,'ДИЗЕЛЬ',13.49,.86,.69,1)
+ lamp(13,2.8,1,0xffb55e,12)
+ // Сторожка
+ box(13,1.5,-11,6,3,.25,bark,true)
+ for(const x of [10,16])box(x,1.5,-9,.25,3,4,bark,true)
+ box(13,3,-9,6.6,.24,5,steel)
+ box(13,.4,-9,2.6,.8,1,bark,true)
+ sign(scene,'ЛЕСНИЧЕСТВО',13,2.92,-6.47,3)
+ lamp(13,2,-9,0xffd685,10)
+ for(const s of [-1,1]){
+  box(s*2,1.8,-14,.34,3.6,.34,bark,true)
+  box(s*2,2.38,-13.8,.27,.39,.24,lit)
+  for(const y of [.5,1.25])box(s*13,y,-14,22,.24,.25,bark,true)
+ }
+ box(0,3.36,-14,5,.73,.4,bark)
+ sign(scene,'КОРДОН  17',0,3.36,-13.77,3.4)
+ box(0,1,-14,4,.34,.23,rust,true)
+ for(let i=-3;i<=3;i++)box(i*.55,1,-13.87,.21,.33,.04,lit).rotation.z=-.42
+ for(const [z,label] of [[9,'← ЛАГЕРЬ    ВЫШКА →'],[3,'КОРДОН ↑   КЛЮЧ →']] as const){
+  box(1.7,1,z,.16,2,.16,bark,true)
+  box(1.7,1.61,z,3,.64,.18,bark)
+  sign(scene,label,1.7,1.61,z+.11,2.9)
+ }
+ const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[0,0],patrol:[[0,0],[0,6]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
+ quest:[
+ {id:'fuel',itemName:'Канистра',item:[-12,8,.71],device:[13,.72],deviceLabel:'Запустить дизель',success:'Питание есть.',hint:'Лагерь слева → дизель под вышкой справа'},
+ {id:'pass',itemName:'Ключ кордона',item:[13,-9,.81],device:[0,-13.8],deviceLabel:'Открыть шлагбаум',success:'Никита выбрался из леса.',hint:'Ключ за вышкой → шлагбаум на севере'}
+ ]}
+ scene.updateMatrixWorld(true)
+ return {...map,layout,surfaceAt:undefined}
 }

@@ -23,7 +23,7 @@ const profiles = {
   High: { resolution: 1.25, shadow: 1024, distance: 38 },
   Ultra: { resolution: 1.55, shadow: 2048, distance: 43 },
 } as const
-const names = ['Ферма', 'Побережье у дома БК и ДК', 'Скоро','Магнуз']
+const names = ['Ферма', 'Побережье у дома БК и ДК', 'Лес · Кордон 17','Магнуз']
 const codeKey = import.meta.env.VITE_ADMIN==='1'?'nikita-test-profile':'nikita-horror-save-v2'
 const legacyKey = 'nikita-horror-save-v1'
 const coarse = matchMedia('(pointer: coarse)').matches
@@ -81,9 +81,9 @@ const notesFound: boolean[] = [0, 1, 2].map(index => Array.isArray(stored.notes)
 const perfectNights: boolean[] = [0, 1, 2].map(index => Array.isArray(stored.perfect) && stored.perfect[index] === true)
 // Night selection lives in the save, never in the URL: a player cannot unlock
 // or jump into a night by editing the address bar.
-let currentNight = Math.floor(clamp(stored.currentNight, Math.min(completed + 1, 2), 1, 3))
-currentNight = Math.min(currentNight, Math.min(completed + 1, 2))
-const maxUnlocked = Math.min(completed + 1, 2)
+let currentNight = Math.floor(clamp(stored.currentNight, Math.min(completed + 1, 3), 1, 3))
+currentNight = Math.min(currentNight, Math.min(completed + 1, 3))
+const maxUnlocked = Math.min(completed + 1, 3)
 function readChoice(){
   try{
     const id=sessionStorage.getItem('cycle-choice')
@@ -174,7 +174,7 @@ root.innerHTML = `
       <p>Портрет того, кто снова вышел за газировкой. Иногда в золотом сундуке вместо пыли остаётся этот жетон. Он сохраняется между ночами и не занимает слот.</p>
       <p>Потяни мышью или пальцем, чтобы повернуть.</p><button id="leave-items">В меню</button></div>
       <div id="menu-actions"  class="night-menu">
-        <button id="new-game">Начать</button><button id="resume" ${completed > 0 && completed < 2 ? '' : 'hidden'}>Продолжить</button>
+        <button id="new-game">Начать</button><button id="resume" ${completed > 0 && completed < 3 ? '' : 'hidden'}>Продолжить</button>
         <button id="shop">Магазин</button><button id="roster">Искатели</button>
         <button id="items" ${tokens?'':'hidden'}>Предметы</button><button id="cycle"  ${completed<2?"hidden":""}>День сурка</button><button id="open-settings">Настройки</button>
         <a class="telegram" href="https://t.me/boshda" target="_blank" rel="noopener noreferrer" aria-label="Telegram автора"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.3 2.9 10.5c-1 .4-1 1 .1 1.3l4.8 1.5 1.8 5.5c.2.7.4.9 1 .4l2.7-2.6 5.3 3.9c1 .5 1.7.2 1.9-.9l3.4-15.2c.2-1-.4-1.5-1.2-1.1ZM9.7 13.9l9.3-5.9-7.6 6.9-.3 3.1-1.4-4.1Z"/></svg></a>
@@ -202,14 +202,14 @@ root.innerHTML = `
           ? 'Соберите «Альфу», заправьте трактор или заберите ключ у оглушённой Буси и откройте западную калитку.'
           : level === 2
             ? 'Вызови катер одним из двух сигналов. Дай свет маяком на западе или верни голос колоколу на востоке. Дождись катера и садись с края причала № 1. Ася слышит сигнал.'
-            : level===3?'Запитайте вышку слева и генератор справа или спуститесь по верёвке с северного перевала.':'Батарея и ключ за дальними рядами. Запитайте кассу справа у входа, затем откройте дверь под зелёной вывеской.'}</p>
+            : level===3?'В лагере слева возьми канистру. Заправь генератор у вышки справа. В сторожке за вышкой найди ключ от северного кордона.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
         <details class="secret-guide"><summary>Заметки Никиты · что можно проверить</summary>
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», найди топливо для трактора или забери ключ у оглушённой Буси и открой калитку.',
-            'Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03 и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
-            'Верёвка на центральной тропе. За палатками находятся два пульта. Справа от старта лежит журнал лесника. Слева — выключатель путевых огней.',
-            'Осмотри табло и стеллажи. Вставь батарею в кассу, затем открой служебную дверь ключом смены.'
+            'Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
+            'Канистра на ящике у костра. Дизель под вышкой. В сторожке за ней ключ на столе. Возвращайся на центральную тропу и иди к шлагбауму.',
+            'Касса вернёт тебя ко входу. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
         <p id="control-hint"  class="farm-keyboard"></p>
         <p class="farm-gestures">Слева движение, справа обзор. ${level===3?'Осмотр без ограничения времени.':'Кнопка «Атака» использует найденный заряд.'}</p>
@@ -513,7 +513,7 @@ find('new-game').addEventListener('click', () => {
   openBriefing()
 })
 find('resume').addEventListener('click', () => {
-  const next = Math.min(completed + 1, 2)
+  const next = Math.min(completed + 1, 3)
   if (next === level) { openBriefing(); return }
   currentNight = next
   save()
@@ -622,7 +622,7 @@ async function boot() {
   renderer.shadowMap.autoUpdate = false
   loadingStep('Загрузка локации…', 45)
   const farm = level === 1 ? (await import('./farm')).createFarm() : undefined
-  const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):m.coast())
+  const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):level===3?m.forest():m.coast())
   const map = farm ?? other!
   if(level===2)find('briefing').querySelector('h2')!.textContent+=' · '+map.scene.name
   batchScenery(map.scene)
@@ -725,7 +725,7 @@ async function boot() {
     if (win && level!==4) {
       completed = Math.max(completed, level)
       if (!skipped) perfectNights[level - 1] = night.hud().health === 2
-      currentNight = Math.min(level + 1, 2)
+      currentNight = Math.min(level + 1, 3)
       save()
     }
     if(win&&level===3){voice.hero(11);window.setTimeout(()=>{voice.stop();runFilm(true)},2350);return}
@@ -739,7 +739,7 @@ async function boot() {
       if(level===4){show(loop);return}
       if (win) completed = Math.min(3, Math.max(completed, level))
       if(!win&&level===1){introSeen=true;sessionStorage.setItem('retry11','1')}
-      currentNight = win ? Math.min(level + 1, 2) : level
+      currentNight = win ? Math.min(level + 1, 3) : level
       save()
       sessionStorage.setItem('nikita-auto-brief', '1')
       location.href = location.pathname
@@ -915,9 +915,9 @@ async function boot() {
         if(cmd==='win')panel.close()
       }
     }
-    for(const n of [1,2,4]){
+    for(const n of [1,2,3,4]){
       const b=document.createElement('button');panel.append(b);b.textContent=n===4?'Цикл':'Ночь '+n
-      b.onclick=()=>{completed=Math.max(2,completed);currentNight=Math.min(n,2);save();sessionStorage.removeItem('cycle-choice');if(n===4)sessionStorage.setItem('cycle-choice','all');sessionStorage.setItem('nikita-auto-brief','1');location.reload()}
+      b.onclick=()=>{completed=Math.max(2,completed);currentNight=Math.min(n,3);save();sessionStorage.removeItem('cycle-choice');if(n===4)sessionStorage.setItem('cycle-choice','all');sessionStorage.setItem('nikita-auto-brief','1');location.reload()}
     }
     const adminButton=document.createElement('button')
     adminButton.textContent='Админка · F8'
@@ -1045,7 +1045,7 @@ async function boot() {
       planRect(-24,-16,24,16,level===2?'#60513e':'#19382c')
       if(level===2){planRect(-24,-16,24,-9,'#29526a');planRect(-1.5,-16,1.5,-9,'#aa8455')}
       for(const b of blockers)if(b.max.z> -9)planRect(b.min.x,b.min.z,b.max.x,b.max.z,'#797265')
-      for(const [x,z] of [[-12,-3],[12,-5],[0,-14]])planRect(x-.65,z-.5,x+.65,z+.5,'#ffcb71')
+      for(const [x,z] of level===3?[[-12,8],[13,0],[13,-9],[0,-14]]:[[-12,-3],[12,-5],[0,-14]])planRect(x-.65,z-.5,x+.65,z+.5,'#ffcb71')
     } else {
       planRect(bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ, '#18241f')
       for(const b of blockers)planRect(b.min.x,b.min.z,b.max.x,b.max.z,'#515756')

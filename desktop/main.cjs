@@ -14,15 +14,17 @@ else {
  app.whenReady().then(async()=>{
   protocol.handle('nikita',request=>{
    const url=new URL(request.url)
-   const file=decodeURIComponent(url.pathname).slice(1)||'index.html'
+   let file;try{file=decodeURIComponent(url.pathname).slice(1)||'index.html'}catch{return new Response('',{status:400})}
    if(url.host!=='game'||!/^([\w .-]+\/)*[\w .-]+$/u.test(file)||file.split('/').some(s=>s.startsWith('.')))return new Response('',{status:404})
    return net.fetch(pathToFileURL(path.join(__dirname,'game',file)).href)
   })
   Menu.setApplicationMenu(null)
   win=new BrowserWindow({title:'NIKITA HORROR',width:1280,height:720,minWidth:800,minHeight:480,backgroundColor:'#0e1518',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}})
   const wc=win.webContents
+  wc.session.setPermissionRequestHandler((_wc,_permission,answer)=>answer(_permission==='pointerLock'||_permission==='fullscreen'))
+  wc.session.on('will-download',event=>event.preventDefault())
   win.on('page-title-updated',e=>e.preventDefault())
-  win.setTitle('NIKITA HORROR 11 — ADMIN   |   F8')
+  win.setTitle('NIKITA HORROR 12 — ADMIN   |   F8')
   win.on('unresponsive',async()=>{
    const result=await dialog.showMessageBox(win,{message:'Игра не отвечает',buttons:['Подождать','Перезагрузить']})
    if(result.response===1&&!wc.isDestroyed())wc.reloadIgnoringCache()
