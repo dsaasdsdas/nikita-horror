@@ -1,3 +1,4 @@
+import {board,archiveProps} from './forest14'
 import * as T from 'three'
 import {sign} from './cycle'
 import {createNikita,animateWalk} from './characters'
@@ -35,12 +36,12 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
    box(1.56,1.07,9.6,.25,.08,.02,glow)
    for(let j=0;j<5;j++)box(1.83+j*.03,1,9.6,.014,.24,.02,rust)
    box(1.94,1.46,9.44,.02,.56,.02,dark)
-   sign(scene,'ПЕЛЕНГ',1.7,.73,9.78,.65)
+   board(scene,'ПЕЛЕНГ',1.7,.73,9.78,.65)
    const cement=new T.MeshLambertMaterial({color:0x66716a})
    box(-6,.29,4,2.4,.58,2,cement,true)
    box(-6,.62,4,1.68,.11,1.56,dark)
    for(const s of [-1,1])box(-6+s*.74,.69,4,.09,.08,1.5,rust)
-   sign(scene,'Б–17',-6,.33,5.02,1.14)
+   board(scene,'Б–17',-6,.33,5.02,1.14)
    for(let i=0;i<15;i++){
      const x=-1.65-i*.34,z=7-i*.094+(i%2?.13:-.13)
      for(const j of [0,1,2,3])box(x+j*.076,.012,z,.055,.018,.137,dark).rotation.y=-.25
@@ -55,15 +56,22 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
    }
    for(const x of [-6.5,-5.5])box(x,-3.5,8,.09,3,.1,rust)
    for(let j=0;j<9;j++)box(-6,-4.8+j*.32,8,1,.07,.07,rust)
-   sign(scene,'ВЫХОД',-6,-2.35,7.9,1.2)
+   board(scene,'ВЫХОД',-6,-2.35,7.9,1.2,Math.PI)
    box(-6,-4.55,.65,2.8,.9,1.25,dark,true)
    box(-6,-3.85,.94,.85,.53,.42,rust)
    box(-6,-3.81,1.16,.54,.11,.02,glow)
-   sign(scene,'АРХИВ   /   17',-6,-3,.03,2.5)
+   board(scene,'АРХИВ   /   17',-6,-3,.03,2.5)
    for(let i=0;i<3;i++)box(-9,-4.5+i*.62,3,1.46,.14,3.8,rust)
    const bulb=new T.PointLight(0xff9a53,19,8);bulb.position.set(-6,-2.6,3);scene.add(bulb)
    box(-6,-2.45,3,1.5,.1,.25,glow)
  }
+ const cassette=forest?archiveProps(scene):null
+ if(forest)blocks.push(new T.Box3(new T.Vector3(-9.8,-5,1.1),new T.Vector3(-8.27,-3,4.9)))
+ const houseLamp=scene.getObjectByName('house-lamp') as T.PointLight|undefined
+ const tape=forest?new Audio(import.meta.env.BASE_URL+'assets/audio/tape14.mp3'):undefined
+ let anomaly=-1
+ const odd=new T.Group()
+ if(level===4){scene.add(odd);odd.visible=false}
  let record:T.Vector3[]=[],last:T.Vector3[]=[],tick=0,replay=0,view=0
  const cams=[[-11,3.4,11],[12,3.4,11],[0,3.4,-10]]
  const ghost=level===4?createNikita(skin):null
@@ -85,14 +93,30 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
      box(x,y,z+(z>0?-.32:.32),.15,.15,.06,glow)
    }
  }
- function stop(){staticSound?.pause()}
+ function stop(){staticSound?.pause();tape?.pause()}
  return {
    stop,
    resume(){if(tuning&&!heard)void staticSound?.play().catch(()=>{})},
-   rewind(){last=record;record=[];replay=0;tick=0;view=0},
+   rewind(){
+     anomaly=(anomaly+1+Math.floor(Math.random()*(anomaly<0?3:2)))%3
+     odd.visible=true
+     if(!odd.children.length)for(let i=0;i<7;i++){
+       const item=new T.Mesh(new T.BoxGeometry(.37,.52,.34),i%2?rust:glow)
+       odd.add(item)
+     }
+     if(scene.fog instanceof T.Fog)scene.fog.color.setHex([0x671a17,0x184856,0x201833][anomaly])
+     last=record;record=[];replay=0;tick=0;view=0},
    action(p:T.Vector3,aim:(point:T.Vector3,d:number,r:number)=>boolean,move:(x:number,z:number,y:number,a:number)=>void,say:(s:string)=>void){
+     if(level===2&&aim(new T.Vector3(-10.8,1,14.02),2.3,.42))return {label:'Журнал жильца',act(){
+       say('12 мая. Ася ходила под окнами до рассвета. За зелёную черту не ступила. Свет мигал, но я остался жив.')
+     }}
      if(forest){
        if(p.y< -2){
+         if(tape&&cassette&&aim(cassette.position,2.5,.36))return {label:tape.paused?'Прослушать кассету 17':'Остановить запись',act(){
+           if(!tape.paused){tape.pause();return}
+           tape.volume=volume();tape.currentTime=0;void tape.play().catch(()=>{})
+           say('Сменщик ушёл на рассвете. Через час я услышал его шаги над люком. По рации он сказал, что уже дома.')
+         }}
          if(p.z>6&&Math.abs(p.x+6)<1.5&&aim(new T.Vector3(-6,-3.6,8),2.6,.9))return {label:'Подняться по лестнице',act(){move(-6,5.95,0,Math.PI)}}
          if(aim(new T.Vector3(-6,-3.85,1.15),2.5,.9))return {label:'Прочитать журнал',act(){say('17 ноября. Следы идут от костра. Здесь я один. Кто включил передатчик?')}}
        }else{
@@ -114,6 +138,15 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
      return 'Пеленг '+Math.max(1,Math.round(100-Math.hypot(dx,dz)*2.8))+'% '+['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(dz,dx)*4/Math.PI))%8]+' · '
    },
    update(dt:number,p:T.Vector3,sound:(s:string)=>unknown,say:(s:string)=>void){
+     const t=performance.now()/1000
+     if(houseLamp)houseLamp.intensity=13*(t%9<.47?.54+.35*Math.sin(32*t):1)
+     if(odd.visible&&level===4)odd.children.forEach((item,i)=>{
+       const a=t+i*Math.PI*2/7
+       if(anomaly===0)item.position.set(i-3,2.2+.65*Math.sin(a),6)
+       if(anomaly===1)item.position.set(2*Math.cos(a),1.35+.64*Math.cos(2*a),6+Math.sin(a))
+       if(anomaly===2)item.position.set(i-3,3.38-.12*Math.sin(a),6)
+       item.rotation.set(anomaly===2?Math.PI:a,.42*i,t*.55)
+     })
      if(rain){rain.position.y=8-(performance.now()*.006)%8;rain.visible=p.y>=0}
      if(forest){
        if(broken<2&&p.y>=0&&Math.hypot(p.x+(broken?5:2),p.z-(broken?6:7))<1.6){broken++;sound('twig')}

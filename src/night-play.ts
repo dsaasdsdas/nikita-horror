@@ -226,6 +226,24 @@ export function attachNight(options: {
   const glow=level===1?passage(scene):undefined
   const shelter = new T.Box3(new T.Vector3(-13.08,-1,9.5),new T.Vector3(-6.92,4,14.58))
   const safe=()=>level===2&&shelter.containsPoint(feet())
+  let decoyReady=0,footfall=0,beats=0
+  function decoy(){
+    if(level>2||phase!=='playing'||hiddenAt||feet().y< -.5)return
+    const now=performance.now()
+    if(safe()){notify('В убежище тихо.');return}
+    if(now<decoyReady){notify('Шаги через '+Math.ceil((decoyReady-now)/1000)+' с');return}
+    if(brain==='chase'&&bodyVisible(actor.position.clone().setY(1.48))){notify('Сначала скройся из виду.');return}
+    const dir=camera.getWorldDirection(new T.Vector3()).setY(0).normalize()
+    for(let i=8;i>=3;i--){
+      const point=nav.snap(feet().addScaledVector(dir,i))
+      if(!point||outside&&!outside.snap(point))continue
+      if(brain==='chase'){brain='lost';memoryUntil=0}
+      noise(point,50,now)
+      decoyReady=now+22000;footfall=now;beats=5
+      notify('Ложные шаги · '+i+' м');return
+    }
+    notify('Направь взгляд на свободный участок.')
+  }
   let sheltered=false
   let tractorStage=0,warmUntil=0
   const ignition=new T.Group()
@@ -1454,6 +1472,9 @@ export function attachNight(options: {
 
   function update(dt: number) {
     const clock=performance.now()
+    if(beats&&clock>=footfall&&phase==='playing'){
+      options.sfx?.('distant_step');footfall=clock+340;beats--
+    }
     if(phase==='playing'||phase==='preparing')options.kit13.update(dt,feet(),name=>options.custom?.(name),notify)
     for(const [item,f] of falls){
       const offset=Math.max(0,.86-4.9*((clock-f.start)/1000)**2)
@@ -1671,8 +1692,8 @@ export function attachNight(options: {
   }
 
   return {
-    start, update, action, useDart, hud,
-    extendPause(ms:number){if(warmUntil)warmUntil+=ms;deadline+=ms;memoryUntil+=ms;interestUntil+=ms;for(const a of pack){a.memory+=ms;a.until+=ms}},
+    start, update, action, useDart, hud, decoy,
+    extendPause(ms:number){if(decoyReady)decoyReady+=ms;if(warmUntil)warmUntil+=ms;deadline+=ms;memoryUntil+=ms;interestUntil+=ms;for(const a of pack){a.memory+=ms;a.until+=ms}},
     setPrepare(seconds: number) { if (phase === "preparing") deadline = performance.now() + seconds * 1000 },
     drinkAge:()=>performance.now()-drinkAt,
     hand(id:string){

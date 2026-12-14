@@ -120,7 +120,7 @@ root.innerHTML = `
   <canvas id="farm-view" tabindex="0" aria-label="Игровая сцена от первого лица"></canvas>
   <div class="night-falloff" aria-hidden="true"></div>
   <header class="farm-hud" hidden>
-    <div><h1>Ночь ${level}. ${names[level - 1]}</h1><p id="night-timer"></p><p id="inventory"></p><p id="cargo" hidden></p></div>
+    <div><h1>Ночь ${level}. ${names[level - 1]}</h1><p id="night-timer"></p><p id="inventory"></p><p id="shelter-way" style="color:#85ffbe;font-weight:bold" hidden></p><p id="cargo" hidden></p></div>
     <div class="farm-options">
       <output id="telemetry" aria-label="Частота кадров и интервал кадра"></output>
       <canvas id="night-map" width="150" height="100" aria-label="Карта местности"></canvas>
@@ -145,7 +145,7 @@ root.innerHTML = `
     <button id="joystick" aria-label="Движение"><span></span></button>
     <div class="farm-actions">
       <button id="view">Вид</button><button id="sprint">Бег</button><button id="crouch" aria-pressed="false">Присесть</button>
-      <button id="dart" ${level===3?'style="display:none"':''}>◎ Атака</button><button id="discard">Бросить</button><button id="interact">Действие</button>
+      <button id="dart" ${level===3?'style="display:none"':''}>◎ Атака</button><button id="decoy" ${level>2?'style="display:none"':''}>Шаги</button><button id="discard">Бросить</button><button id="interact">Действие</button>
     </div>
   </div>
   <div id="loading" class="loading" role="status" aria-live="polite">
@@ -157,7 +157,7 @@ root.innerHTML = `
   <div id="farm-start" class="farm-start" hidden>
     <section aria-labelledby="game-title">
       <h1 id="game-title">Nikita<br>Horror</h1>
-      <p id="menu-description">Доступны две ночи. · Жетоны: ${tokens}</p>
+      <p id="menu-description">Три ночи и «День сурка». · Жетоны: ${tokens}</p>
       <div class="night-picker" role="group" aria-label="Выбор ночи">
         ${[1, 2, 3].map(night => '<button type="button" data-night="' + night + '"' +
           (night > maxUnlocked ? ' disabled aria-disabled="true"' : '') +
@@ -208,7 +208,7 @@ root.innerHTML = `
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
-            'Дом с зелёной рамой у входа — убежище. Ася туда не входит. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
+            'Слева от старта дом с зелёным крестом. Вход со стороны моря, за чертой безопасно. Ася туда не входит. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
             'Пеленгатор на полке у первого указателя. Следы ведут к люку. Канистра на ящике у костра. Дизель под вышкой. В сторожке за ней ключ на столе. Возвращайся на центральную тропу и иди к шлагбауму.',
             'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
@@ -411,7 +411,7 @@ function refreshBindings() {
     const key = button.dataset.bind as keyof typeof defaultKeys
     button.textContent = pendingBinding === key ? 'Нажмите клавишу' : settings.keys[key]
   }
-  find('control-hint').textContent = controls.filter(([key])=>level!==3||key!=='dart').map(([key, label]) => label + ' ' + settings.keys[key]).join(' · ')
+  find('control-hint').textContent = (level<=2?'Ложные шаги G · ':'')+controls.filter(([key])=>level!==3||key!=='dart').map(([key, label]) => label + ' ' + settings.keys[key]).join(' · ')
 }
 refreshBindings()
 root.addEventListener('click', event => {
@@ -838,17 +838,21 @@ async function boot() {
 
   const exitHide=find('exit-hide')
   exitHide.onclick=()=>{if(night.hud().hidden)interact();canvas.focus()}
-  selectSlot = index => {extraHand=index>=3?night.hud().quick[index]?.id??'':'';night.select(index)}
+  selectSlot = index => {const id=index>=3?night.hud().quick[index]?.id:'';extraHand=id&&extraHand!==id?id:'';night.select(index)}
   function discard(){
-    if(night.hud().quick.some(x=>x?.id==='vodka'))night.returnBottle()
+    if(extraHand==='vodka')night.returnBottle()
+    else if(extraHand)extraHand=''
     else if(!extraHand)night.drop()
   }
   find('discard').onclick=discard
+  find('decoy').onclick=()=>night.decoy()
   document.addEventListener('keydown', event => {
     if(!noteOverlay.hidden&&(event.code==='Escape'||event.code===settings.keys.interact)){
       noteOverlay.hidden=true;canvas.focus();return
     }
     if (!started || event.repeat || night.finished()||!noteOverlay.hidden) return
+    if(pausedAt||document.querySelector('dialog[open]'))return
+    if(event.code==='KeyG')night.decoy()
     if (/^(Digit|Numpad)[123]$/.test(event.code))extraHand=""
     if (event.code === 'Digit1' || event.code === 'Numpad1') night.select(0)
     else if (event.code === 'Digit2' || event.code === 'Numpad2') night.select(1)
@@ -1055,6 +1059,8 @@ async function boot() {
     }
   }
 
+  const shelterWay=find('shelter-way')
+  const facing14=new T.Vector3()
   let lastReveal = -Infinity
   function reveal(x: number, z: number) {
     const [px, py] = mapPoint(x, z)
@@ -1080,6 +1086,11 @@ async function boot() {
     mapCanvas.clearRect(0, 0, mini.width, mini.height)
     mapCanvas.drawImage(plan, 0, 0, mini.width, mini.height)
     mapCanvas.drawImage(fog, 0, 0, mini.width, mini.height)
+    if(level===2){
+      const [x,y]=mapPoint(-10,12),sx=x*mini.width/plan.width,sy=y*mini.height/plan.height
+      mapCanvas.fillStyle='#153927';mapCanvas.fillRect(sx-11,sy-9,22,18)
+      mapCanvas.fillStyle='#67ffad';mapCanvas.fillRect(sx-7,sy-2,14,4);mapCanvas.fillRect(sx-2,sy-7,4,14)
+    }
     const [px, py] = mapPoint(p.x, p.z)
     mapCanvas.save()
     mapCanvas.translate(px / plan.width * mini.width, py / plan.height * mini.height)
@@ -1195,6 +1206,16 @@ async function boot() {
       if (label) prompt.textContent = (coarse ? 'Действие' : settings.keys.interact.replace(/^Key/, '')) + ' · ' + label
       if (find('night-timer').textContent !== state.timer) find('night-timer').textContent = state.timer
       if (find('inventory').textContent !== state.inventory) find('inventory').textContent = state.inventory
+      if(level===2){
+        const p=player.feet()
+        const inside=p.z>=9.5&&p.z<14.58&&p.x>-13.08&&p.x< -6.92
+        shelterWay.hidden=inside
+        camera.getWorldDirection(facing14)
+        const x=-10-p.x,z=8.95-p.z
+        const turn=Math.atan2(facing14.x*z-facing14.z*x,facing14.x*x+facing14.z*z)
+        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+'  Убежище · '+Math.ceil(Math.hypot(x,z))+' м'
+        if(shelterWay.textContent!==label)shelterWay.textContent=label
+      }
       const ids=state.quick.map(x=>x?.id??'').join(',')
       if(ids!==lastQuick){
         const prev=lastQuick.split(',')
@@ -1202,7 +1223,7 @@ async function boot() {
         lastQuick=ids
       }
       const age=night.drinkAge()
-      const selected=extraHand||state.quick[state.selected]?.id||state.quick[3]?.id
+      const selected=extraHand||state.quick[state.selected]?.id
       hold(state.hidden?undefined:night.hand(age<1100?'vodka':selected??''),player.thirdPerson,age<1100?Math.sin(Math.PI*age/1100):0)
       hotbar.update(state.quick, extraHand?state.quick.findIndex(i=>i?.id===extraHand):state.selected, state.partStates)
       showCountdown(state.countdown)

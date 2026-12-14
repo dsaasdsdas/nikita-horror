@@ -1,3 +1,4 @@
+import {board} from './forest14'
 import {marine as marineSurface,tile,shopFinish,cartonLabels} from './surfaces'
 import { ruralProps } from './rural'
 import * as T from 'three'
@@ -934,6 +935,20 @@ export function coast(){
  props.add('wooden_stool_01',{x:-11.22,z:13.33,y:.018,size:.61,solid:true})
  box(-10,2.95,12,.05,.97,.05,tar)
  lamp(-10,2.45,12,0xffbb79,13)
+ scene.children.filter(o=>o instanceof T.PointLight).at(-1)!.name='house-lamp'
+ for(const [x,z] of [[-10,9.3],[-7,12]]){
+   box(x,4.27,z,.12,2.75,.12,tar)
+   for(const rot of [0,Math.PI/2]){
+     box(x,5.25,z,1.55,.38,.16,green).rotation.y=rot
+     box(x,5.25,z,.38,1.55,.16,green).rotation.y=rot
+   }
+ }
+ for(const [x,z] of [[-2,11],[-4,10],[-6,9],[-8,8],[-10,8]]){
+   box(x,.02,z,.55,.04,.16,green).rotation.y=.43
+ }
+ box(-10.8,.85,14.18,1.1,.12,.43,wood,true)
+ box(-10.8,1,14.14,.55,.26,.13,tar)
+ box(-10.8,1,14.05,.42,.18,.04,ivory)
  sign(scene,'ПРИЧАЛ   01',0,2.8,-8.7,3.4)
  for(const x of [-1.76,1.76])box(x,1.43,-8.8,.14,2.86,.14,wood,true)
  // Pilot launch with a flared hull, wheelhouse, windows and navigation lights.
@@ -1036,7 +1051,7 @@ export function forest(){
  }
  lamp(-12,1,5,0xff882e,16)
  box(-12,.35,8,2,.7,1,bark,true)
- sign(scene,'ГСМ',-12,.4,8.52,1)
+ board(scene,'ГСМ',-12,.4,8.52,1)
  // Вышка и дизель
  for(const x of [11,15])for(const z of [-2,2]){
   box(x,3,z,.29,6,.29,bark,true)
@@ -1048,14 +1063,14 @@ export function forest(){
  box(13,8.22,0,5,.26,5,steel)
  box(13,.59,0,2.2,1.18,1.3,rust,true)
  for(let i=0;i<7;i++)box(12.25+i*.12,.49,.67,.06,.65,.05,steel)
- sign(scene,'ДИЗЕЛЬ',13.49,.86,.69,1)
+ board(scene,'ДИЗЕЛЬ',13.49,.86,.69,1)
  lamp(13,2.8,1,0xffb55e,12)
  // Сторожка
  box(13,1.5,-11,6,3,.25,bark,true)
  for(const x of [10,16])box(x,1.5,-9,.25,3,4,bark,true)
  box(13,3,-9,6.6,.24,5,steel)
  box(13,.4,-9,2.6,.8,1,bark,true)
- sign(scene,'ЛЕСНИЧЕСТВО',13,2.92,-6.47,3)
+ board(scene,'ЛЕСНИЧЕСТВО',13,2.92,-6.47,3)
  lamp(13,2,-9,0xffd685,10)
  for(const s of [-1,1]){
   box(s*2,1.8,-14,.34,3.6,.34,bark,true)
@@ -1063,13 +1078,14 @@ export function forest(){
   for(const y of [.5,1.25])box(s*13,y,-14,22,.24,.25,bark,true)
  }
  box(0,3.36,-14,5,.73,.4,bark)
- sign(scene,'КОРДОН  17',0,3.36,-13.77,3.4)
+ board(scene,'КОРДОН  17',0,3.36,-13.77,3.4)
  box(0,1,-14,4,.34,.23,rust,true)
  for(let i=-3;i<=3;i++)box(i*.55,1,-13.87,.21,.33,.04,lit).rotation.z=-.42
  for(const [z,label] of [[9,'← ЛАГЕРЬ    ВЫШКА →'],[3,'КОРДОН ↑   КЛЮЧ →']] as const){
   box(1.7,1,z,.16,2,.16,bark,true)
   box(1.7,1.61,z,3,.64,.18,bark)
-  sign(scene,label,1.7,1.61,z+.11,2.9)
+  board(scene,label,1.7,1.61,z+.11,2.9)
+  board(scene,z===9?'← ВЫШКА    ЛАГЕРЬ →':'← КЛЮЧ    КОРДОН ↓',1.7,1.61,z-.11,2.9,Math.PI)
  }
  const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[0,0],patrol:[[0,0],[0,6]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
  quest:[
