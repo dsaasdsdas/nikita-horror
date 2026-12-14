@@ -1,0 +1,39 @@
+name: Package game
+on:
+  push:
+    branches: ['publish/*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and verify
+        run: |
+          set -eu
+          git checkout --detach HEAD^
+          N=$(node -p "require('./package.json').version.split('.')[0]")
+          test "$GITHUB_REF_NAME" = "publish/$N"
+          echo "N=$N" >> "$GITHUB_ENV"
+          npm ci
+          node scripts/vision16.mjs
+          node scripts/route13.mjs
+          node scripts/relay141.mjs
+          npm run build
+          (cd dist && zip -qr "../Nikita-$N-Web.zip" .)
+          VITE_ADMIN=1 npm run build
+          python3 desktop/build.py
+          mv NIKITA-Admin-x64.zip "Nikita-$N-Windows.zip"
+          git archive -o "Nikita-$N-Source.zip" HEAD
+          for f in Nikita-*.zip; do unzip -tq "$f"; done
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$N" Nikita-*.zip REPORT"$N".md VOICES16.csv --target "$(git rev-parse HEAD)" --title "NIKITA HORROR $N" --notes "Windows x64 — распакуйте весь архив и запустите Nikita$N/NIKITA-Admin.exe. Админка открывается по F8. Web — для сайта с HTTPS. [Отчёт и скриншоты](https://github.com/$GITHUB_REPOSITORY/blob/v$N/REPORT$N.md)."
