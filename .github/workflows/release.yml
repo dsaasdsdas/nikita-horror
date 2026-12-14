@@ -1,0 +1,20 @@
+name: Publish Windows v10
+on:
+  push:
+    branches: [publish-v10]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish ZIP'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cat part-* > Nikita-10-Admin.zip
+          echo "8eaf86f2012bb14f33006c770242867d6423ecad8aa3ad5c0ff0984aa5711e0e  Nikita-10-Admin.zip" | sha256sum -c -
+          gh release create v10 Nikita-10-Admin.zip --target 5c295360e9accb62ad478be4f32dbcc46e539ce0 --title "NIKITA HORROR 10 · Windows x64 · Admin" --notes 'Распакуйте архив полностью. Запустите Nikita10\NIKITA-Admin.exe. F8 открывает админку, F11 переключает полный экран.'
+        env:
+          GH_TOKEN: ${{ github.token }}
