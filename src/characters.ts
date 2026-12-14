@@ -1,0 +1,299 @@
+import {makePair} from './pair'
+import * as T from 'three'
+
+export type CharacterRig = {
+  group: T.Group
+  head: T.Group
+  arms: [T.Mesh, T.Mesh]
+  legs: [T.Mesh, T.Mesh]
+  height: number
+}
+
+function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Material, x: number, y: number, z: number) {
+  const object = new T.Mesh(geometry, material)
+  object.position.set(x, y, z)
+  object.castShadow = true
+  parent.add(object)
+  return object
+}
+
+const surface = (color: number, roughness = .8) => new T.MeshStandardMaterial({ color, roughness })
+
+export function createNikita(outfit=0) {
+  const group = new T.Group()
+  const skin=surface(0xe4ac87), shade=surface(0xb8755b), hair=surface(0xb48548)
+  const jacket=surface(0x56565d), seam=surface(0x373740), lining=surface(0xf1e8cf)
+  if(outfit)jacket.color.setHex([0,0x0878d4,0x2dabc6,0x555563][outfit])
+  const pants=surface(0x191922), shoe=surface(0x10111a), red=surface(0x902d32)
+  function oval(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number){
+    const o=part(parent,new T.SphereGeometry(1,12,8),m,x,y,z)
+    o.scale.set(w,h,d)
+    return o
+  }
+  function strip(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number){
+    return part(parent,new T.BoxGeometry(w,h,d),m,x,y,z)
+  }
+  const torso=new T.Group(),head=new T.Group()
+  group.add(torso);torso.position.y=.73
+  torso.add(head);head.position.y=.65
+  oval(torso,pants,0,-.045,0,.225,.134,.163)
+  oval(torso,jacket,0,.19,0,.266,.364,.194)
+  if(outfit<2){
+  for(let j=0;j<5;j++){
+    const r=[.241,.262,.268,.261,.247][j]
+    oval(torso,jacket,0,-.044+j*.117,.006,r,.129,r*.77)
+  }
+  oval(torso,red,0,.454,-.084,.275,.14,.181)
+  oval(torso,lining,0,.471,-.082,.259,.123,.19)
+  }else{
+    for(const side of [-1,1])strip(torso,jacket,.078*side,.447,.142,.118,.123,.04).rotation.z=side*.57
+    strip(torso,seam,.117,.301,.175,.057,.024,.021)
+  }
+  part(torso,new T.CylinderGeometry(.085,.096,.18,10),skin,0,.475,0)
+  if(outfit<2){
+  strip(torso,seam,0,.088,.212,.019,.426,.018)
+  strip(torso,lining,0,.37,.203,.145,.184,.026).rotation.x=-.26
+  strip(torso,seam,0,.36,.235,.012,.166,.012)
+  for(const side of [-1,1])strip(torso,lining,side*.039,.385,.24,.009,.124,.012).rotation.z=side*.09
+  strip(torso,lining,0,.28,.244,.017,.041,.013)
+  }
+  for(const s of [-1,1]){
+    if(outfit<2){
+    oval(torso,lining,s*.126,.42,.122,.056,.182,.075).rotation.z=-s*.58
+    oval(torso,jacket,s*.178,.393,.113,.063,.17,.078).rotation.z=-s*.47
+    strip(torso,seam,s*.16,.075,.17,.022,.15,.025).rotation.z=-s*.53
+    }
+    oval(head,skin,s*.153,-.016,0,.033,.049,.03)
+  }
+  oval(head,skin,0,.014,0,.163,.185,.151)
+  oval(head,skin,0,-.06,.023,.146,.119,.135)
+  oval(head,skin,0,-.045,.154,.021,.022,.015)
+  oval(head,shade,0,-.098,.153,.042,.006,.005)
+  for(const s of [-1,1]){
+    oval(head,lining,s*.061,-.012,.144,.031,.011,.008).name='eye'
+    oval(head,seam,s*.057,-.012,.151,.013,.014,.006).name='eye'
+    oval(head,lining,s*.054,-.008,.157,.003,.003,.002).name='eye'
+    oval(head,surface(0x735138),s*.062,.023,.143,.044,.009,.006).rotation.z=-s*.1
+  }
+  oval(head,hair,0,.097,-.022,.187,.144,.174)
+  const locks=[hair,surface(0xc19555),surface(0xc8a060),surface(0xa97e46)]
+  // Overlapping tapered strands swept across the forehead.
+  for(let i=0;i<40;i++){
+    const a=i*Math.PI/20
+    const front=Math.max(0,Math.cos(a))
+    const y=.019+.052*front+.013*Math.sin(5*a)-.02*Math.sin(a)*front
+    const shape=new T.CatmullRomCurve3([
+      new T.Vector3(-.043,.222,-.035),
+      new T.Vector3(.137*Math.sin(a)-.024,.173,.125*Math.cos(a)-.01),
+      new T.Vector3(.177*Math.sin(a),y+.031,.167*Math.cos(a)),
+      new T.Vector3(.18*Math.sin(a)+.008,y-.041,.163*Math.cos(a))
+    ])
+    const strand=new T.TubeGeometry(shape,7,.022,5,false)
+    const points=strand.attributes.position
+    for(let row=0;row<=7;row++){
+      const centre=shape.getPointAt(row/7)
+      for(let j=0;j<6;j++){
+        const idx=row*6+j
+        const v=new T.Vector3().fromBufferAttribute(points,idx).sub(centre).multiplyScalar(row===7?.06:row===6?.82:1).add(centre)
+        points.setXYZ(idx,v.x,v.y,v.z)
+      }
+    }
+    strand.computeVertexNormals()
+    part(head,strand,locks[(i*7)%4],0,0,0)
+  }
+  function limb(side:number,arm:boolean){
+    const p=arm?torso:group
+    const base=part(p,new T.CylinderGeometry(arm?.069:.082,arm?.09:.096,arm?.43:.586,10),arm?(outfit>=2?skin:jacket):pants,side*(arm?.276:.11),arm?.391:.648,0)
+    base.geometry.translate(0,arm?-.18:-.265,0)
+    if(arm){
+      for(let j=0;j<(outfit>=2?2:5);j++)oval(base,jacket,side*.018,-j*.086,0,.092-j*.004,.099,.106-j*.004)
+      oval(base,seam,side*.016,outfit>=2?-.15:-.391,0,.073,.049,.081)
+      oval(base,skin,side*.016,-.456,.01,.055,.083,.061)
+      oval(base,skin,-side*.024,-.445,.042,.026,.046,.026)
+    }else{
+      oval(base,pants,0,-.138,0,.112,.23,.124)
+      oval(base,pants,0,-.442,0,.091,.143,.099)
+      oval(base,shoe,0,-.551,.04,.096,.091,.158)
+      oval(base,red,0,-.619,.04,.098,.029,.16)
+      for(let i=0;i<3;i++)strip(base,jacket,0,-.479-.011*i,.119+.017*i,.094,.009,.014)
+    }
+    return base
+  }
+  if(outfit===1)strip(torso,seam,0,.224,.219,.205,.065,.016)
+  const arms:[T.Mesh,T.Mesh]=[limb(-1,true),limb(1,true)]
+  const legs:[T.Mesh,T.Mesh]=[limb(-1,false),limb(1,false)]
+  return {group,head,arms,legs,height:1.62} satisfies CharacterRig
+}
+
+export function animateWalk(rig: CharacterRig, speed: number, time: number, crouch = false) {
+  const gait = Math.min(1, speed / 2.8)
+  const phase = Math.sin(time * (5 + gait * 5)) * gait
+  rig.legs[0].rotation.x = phase * .75
+  rig.legs[1].rotation.x = -phase * .75
+  rig.arms[0].rotation.x = -phase * .6
+  rig.arms[1].rotation.x = phase * .6
+  rig.group.scale.y = crouch ? .82 : 1
+  rig.head.rotation.y = Math.sin(time * .35) * .06 * (1 - gait)
+}
+
+let coatTexture: T.CanvasTexture | undefined
+function brushedCoat() {
+  if (coatTexture) return coatTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#ede9df'
+  ctx.fillRect(0, 0, 128, 128)
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = i % 3 ? '#55372530' : '#fffcec9a'
+    ctx.fillRect(i * 83 % 128, (i * 37 + Math.floor(i / 17)) % 128, 1, 2 + i % 7)
+  }
+  coatTexture = new T.CanvasTexture(canvas)
+  coatTexture.colorSpace = T.SRGBColorSpace
+  coatTexture.magFilter = T.NearestFilter
+  return coatTexture
+}
+
+export function createHunterModel(kind: 'busya' | 'asya' | 'owl') {
+  if(kind!=='owl')return makePair(kind)
+  return originalOwl(kind)
+}
+function originalOwl(kind:string){
+  const owl=kind==='owl'
+  const dog = kind === 'busya'
+  const group = new T.Group()
+  const height = owl ? 2.35 : dog ? 2.5 : 2.1
+  group.scale.setScalar(height / 2.2)
+  const fur = new T.MeshStandardMaterial({ color: owl ? 0x34304a : dog ? 0xa85733 : 0xd9dcd6, roughness: .92 })
+  fur.map = brushedCoat()
+  const furLight = new T.MeshStandardMaterial({ color: owl ? 0xb99674 : dog ? 0xc47a4e : 0xe8eae4, roughness: .95 })
+  const cloth = new T.MeshStandardMaterial({ color: dog ? 0x4d3426 : 0x5c6470, roughness: .95 })
+  const eye = new T.MeshStandardMaterial({ color: 0xebb76e, emissive: 0x9a4c13, emissiveIntensity: .6 })
+  const steel = new T.MeshStandardMaterial({ color: 0x777d78, metalness: .65, roughness: .38 })
+  const wood = new T.MeshStandardMaterial({ color: 0x6d4c2f, roughness: .8 })
+
+  const torso = new T.Group()
+  torso.position.y = 1.0
+  group.add(torso)
+  const chest = part(torso, new T.CapsuleGeometry(.27, .46, 4, 10), fur, 0, .12, 0)
+  chest.scale.z = .72
+  part(torso, new T.CylinderGeometry(.19, .235, .42, 10), cloth, 0, -.22, 0)
+  const head = new T.Group()
+  head.position.y = .58
+  torso.add(head)
+  const skull = part(head, new T.SphereGeometry(.25, 14, 10), fur, 0, 0, 0)
+  skull.scale.set(1, .96, .96)
+  const muzzle = part(head, new T.SphereGeometry(.13, 10, 8), furLight, 0, -.09, .2)
+  muzzle.scale.set(1, .72, dog ? 1.35 : .72)
+  part(head, new T.SphereGeometry(.028, 6, 5), surface(0x211f1c, .3), 0, -.06, .3)
+  group.name = 'hunter:' + kind
+  const shadow = surface(dog ? 0x4c261c : 0x696977)
+  const brass = surface(0xc38f49, .49)
+  const bib = part(torso, new T.SphereGeometry(.21, 10, 8), furLight, 0, .15, .12)
+  bib.scale.set(.79, 1.16, .45)
+  part(torso, new T.CylinderGeometry(.235, .235, .069, 12), shadow, 0, -.18, 0)
+  part(torso, new T.BoxGeometry(.115, .085, .032), brass, 0, -.18, .234)
+  const tag = part(torso, new T.CylinderGeometry(.049, .049, .02, dog ? 8 : 4), brass, 0, .31, .245)
+  tag.rotation.x = Math.PI / 2
+  const ears: T.Mesh[] = []
+  const arms: T.Mesh[] = []
+  const legs: T.Mesh[] = []
+  for (const side of [-1, 1]) {
+    part(head, new T.SphereGeometry(.038, 8, 6), eye, side * .1, .05, .215)
+    part(head, new T.SphereGeometry(.016, 6, 5), surface(0x0d0b09, .3), side * .1, .05, .248)
+    const ear = part(head, dog
+      ? new T.CapsuleGeometry(.075, .34, 4, 8)
+      : new T.ConeGeometry(.1, .24, 6), fur, side * .16, .27, -.02)
+    ear.rotation.z = -side * (dog ? .16 : .3)
+    if (dog) ear.rotation.x = -.12
+    ears.push(ear)
+    const lining = part(ear, dog ? new T.CapsuleGeometry(.043, .234, 3, 6)
+      : new T.ConeGeometry(.06, .16, 5), shadow, 0, .014, .047)
+    lining.scale.z = .56
+    const brow = part(head, new T.SphereGeometry(.058, 7, 5), shadow, side * .107, .103, .202)
+    brow.scale.set(1.19, .36, .51)
+    brow.rotation.z = side * .36
+    const cheek = part(head, new T.SphereGeometry(.085, 8, 6), furLight, side * .117, -.056, .161)
+    cheek.scale.set(1.15, .79, .84)
+    part(head, new T.SphereGeometry(.009, 5, 4), brass, side * .096, .062, .261)
+    part(head, new T.SphereGeometry(.05, 8, 6), furLight, side * .158, .245, .015)
+    const arm = part(torso, new T.CapsuleGeometry(.075, .42, 3, 8), fur, side * .31, .02, .02)
+    arm.geometry.translate(0, -.18, 0)
+    arm.position.y += .18
+    arm.rotation.z = side * .1
+    part(arm, new T.CylinderGeometry(.081, .08, .069, 9), cloth, 0, -.366, 0)
+    arms.push(arm)
+    const hand = part(torso, new T.SphereGeometry(.085, 8, 6), furLight, side * .34, -.25, .04)
+    arm.attach(hand)
+    const leg = part(group, new T.CapsuleGeometry(.1, .5, 3, 8), fur, side * .13, .63, 0)
+    leg.geometry.translate(0, -.27, 0)
+    legs.push(leg)
+    part(leg, new T.BoxGeometry(.18, .08, .3), furLight, 0, -.58, .06)
+    for (let claw = -1; claw <= 1; claw++) {
+      part(leg, new T.ConeGeometry(.016, .07, 4), surface(0xd9d2c2, .5), claw * .05, -.6, .2)
+        .rotation.x = Math.PI / 2
+    }
+  }
+  part(torso, new T.TorusGeometry(.235, .028, 6, 14), cloth, 0, .38, 0).rotation.x = Math.PI / 2
+  const tail = part(group, dog
+    ? new T.CapsuleGeometry(.05, .42, 3, 8)
+    : new T.CapsuleGeometry(.035, .55, 3, 8), fur, 0, .62, -.3)
+  tail.rotation.x = dog ? -.9 : -.65
+  if (!dog && !owl) {
+    for (const side of [-1, 1]) {
+      for (const tilt of [-.12, 0, .12]) {
+        const whisker = part(head, new T.CylinderGeometry(.003, .003, .19, 4), furLight, side * .12, -.075, .24)
+        whisker.rotation.z = side * (1.1 + tilt)
+        whisker.rotation.y = side * .3
+      }
+    }
+  }
+  if(owl){
+    tail.visible=false
+    muzzle.visible=false
+    skull.scale.set(1.34,1.14,1)
+    part(head,new T.ConeGeometry(.076,.19,5),brass,0,-.074,.304).rotation.x=-2.7
+    for(const side of [-1,1]){
+      part(head,new T.TorusGeometry(.117,.034,6,12),furLight,side*.138,.051,.23)
+      part(head,new T.SphereGeometry(.076,10,8),eye,side*.138,.05,.255)
+      part(head,new T.SphereGeometry(.038,8,6),surface(0x100914),side*.138,.05,.32)
+      for(let j=0;j<5;j++){
+        const feather=part(arms[side===1?1:0],new T.ConeGeometry(.109,.86-j*.07,5),j%2?shadow:fur,side*j*.063,-.29,-.06)
+        feather.rotation.z=Math.PI+side*j*.09
+      }
+    }
+  } else if (dog) {
+    const bat = part(torso, new T.CylinderGeometry(.045, .026, .95, 8), wood, .36, -.02, .24)
+    bat.rotation.x = .9
+    bat.rotation.z = -.25
+  } else {
+    const blade = part(torso, new T.BoxGeometry(.055, .78, .012), steel, .37, -.06, .26)
+    blade.rotation.x = .95
+    blade.rotation.z = -.2
+    part(torso, new T.BoxGeometry(.05, .17, .05), wood, .3, .3, .44)
+  }
+  // Keep the carried props attached to the animated hand.
+  for (const child of torso.children.slice()) {
+    if (child instanceof T.Mesh && (child.material === steel || child.material === wood)) arms[1].attach(child)
+  }
+  function pose(t: number, travel: number, moving: boolean, chasing: boolean, searching: boolean) {
+    const stride = moving ? Math.sin(travel * 6.6) * (chasing ? .64 : .38) : 0
+    const breath = Math.sin(t * (chasing ? 5 : 2.45))
+    torso.position.y = 1 + .014 * breath + .049 * Math.abs(stride)
+    torso.rotation.x = chasing ? .185 : .028 * breath
+    torso.rotation.y = stride * .19
+    head.rotation.x = chasing ? -.12 : .043 * breath
+    head.rotation.z = owl ? Math.sin(t*1.7)*(searching?.38:.12) : dog ? .04*breath : .08*stride
+    head.rotation.y = searching ? Math.sin(t * 5) * .43 : .065 * Math.sin(t * 1.73)
+    tail.rotation.z = Math.sin(t * (moving ? 5 : 2)) * .39
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1
+      ears[i].rotation.x = (dog ? -.12 : 0) + .09 * stride + side * .055 * Math.sin(t * 3)
+      legs[i].rotation.x = -side * stride
+      if(owl) arms[i].rotation.z=side*(chasing?.81+.23*breath:.14+.08*breath)
+      arms[i].rotation.x = side * stride * .72 + .045 * breath - (chasing ? .36 : 0)
+    }
+  }
+  return { group, head, arms: arms as [T.Mesh, T.Mesh], legs: legs as [T.Mesh, T.Mesh], height, pose }
+
+}
