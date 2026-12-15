@@ -2,7 +2,9 @@ import * as T from 'three'
 export function flight(scene:T.Scene){
  const flock=new T.Group(),pig=new T.Group()
  scene.add(flock,pig)
- pig.visible=Math.random()<.2
+ const showPig=Math.random()<.2
+ // Keep sky actors off the ground until their first world transforms are ready.
+ flock.visible=pig.visible=false
  pig.name='sky-pig'
  const wings:T.Mesh[]=[]
  const bodyGeo=new T.IcosahedronGeometry(1,1),wingMat=new T.MeshLambertMaterial({color:0x15141a,flatShading:true})
@@ -40,6 +42,8 @@ export function flight(scene:T.Scene){
     birds.setMatrixAt(i,pose.multiplyMatrices(o.parent!.matrix,o.matrix))
   })
   birds.instanceMatrix.needsUpdate=true
+  flock.visible=true
+  pig.visible=showPig
   pig.position.set(p.x+t*4%90-40,11+Math.sin(t),p.z-9)
  }
 }
