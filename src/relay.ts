@@ -18,7 +18,7 @@ const stops=[
  [0,-14.9,'Пройти за шлагбаум']
 ] as const
 
-export function relay(scene:T.Scene,blocks:T.Box3[]){
+export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
  const dark=matte(0x192123),olive=matte(0x58613b),rust=matte(0xaa4926),steel=matte(0x647171)
  const amber=lamp(0xffba57),jade=lamp(0x68ffd1),red=lamp(0xec4737),cream=matte(0xdac395)
  function put(parent:T.Object3D,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){
@@ -119,7 +119,7 @@ export function relay(scene:T.Scene,blocks:T.Box3[]){
  box(0,0,0,.57,.72,.26,steel,latch)
  const led=box(0,.15,.15,.38,.12,.06,red,latch)
  box(0,-.12,.19,.32,.1,.16,dark,latch)
- const code=['312','123','231'][Math.floor(Math.random()*3)]
+ const code=['312','123','231'][seed===undefined?Math.floor(Math.random()*3):seed%3]
  let stage=0,input='',freq=0,raise=0,open=0,trunk=0,time=0,playing=0
  const fx=grove(scene,box,solid)
  const goal=()=>stops[stage]
@@ -154,7 +154,7 @@ export function relay(scene:T.Scene,blocks:T.Box3[]){
        if(!stage)return button('Открыть багажник',()=>{sound('crate_open');advance('Внутри катушечный магнитофон. Включи запись.')})
        return button('Запись лесника · прослушать',()=>{
          playing=9;sound('code'+code);if(stage===1)stage=2
-         say('Код наружной двери: '+code.split('').join(' · ')+'. Забери катушку для вышки.')
+         say('Код наружной двери: '+code.split('').join(' · ')+'. Забери катушку для вышки. На обороте плёнки шёпот — «В три открывай вторую кассу».')
        })
      }
      for(const [i,key] of buttons.entries())if(p.z>1.3&&aim(key.position,2.7,.224)){

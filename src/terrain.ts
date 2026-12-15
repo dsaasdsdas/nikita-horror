@@ -68,13 +68,14 @@ export function batchScenery(scene:T.Scene){
   list.push(o);groups.set(o.material,list)
  }
  for(const [mat,items] of groups){
-  if(items.length<5)continue
+  if(items.length<4)continue
   const batch=new T.InstancedMesh(new T.BoxGeometry(),mat,items.length)
   batch.castShadow=batch.receiveShadow=true
+  const transform=new T.Matrix4(),scale=new T.Vector3()
   items.forEach((o,i)=>{
    o.updateMatrixWorld(true)
    const {width,height,depth}=o.geometry.parameters
-   batch.setMatrixAt(i,o.matrix.clone().scale(new T.Vector3(width,height,depth)))
+   batch.setMatrixAt(i,transform.copy(o.matrix).scale(scale.set(width,height,depth)))
    o.visible=false
   })
   scene.add(batch)

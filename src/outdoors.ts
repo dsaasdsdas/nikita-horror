@@ -27,7 +27,8 @@ export function outdoors(level:number,scene:T.Scene,low:boolean){
  const wood=new T.MeshLambertMaterial({color:0x735038}),iron=new T.MeshLambertMaterial({color:0x333e40})
  const light=new T.MeshBasicMaterial({color:0xffba57})
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,parent:T.Object3D=scene)=>{
-   const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);return o
+   const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o)
+   return o
  }
  const rotor=new T.Group()
  const forest=level===3
@@ -105,23 +106,116 @@ export function outdoors(level:number,scene:T.Scene,low:boolean){
    }
    scene.add(patches)
  }
+ const horizon=level===1?new T.Points(new T.BufferGeometry().setFromPoints(
+   Array.from({length:14},(_,i)=>new T.Vector3(i*1.03+6,3.8+Math.sin(i*1.33)*.3,-24+Math.cos(i)*2))
+ ),new T.PointsMaterial({color:0xffbb60,size:.145,fog:false,transparent:true})):null
+ if(horizon){horizon.visible=false;scene.add(horizon)}
+ const ship=new T.Group(),net=new T.Group()
+ let letter=0
+ const mailbox=new T.Vector3(-21.26,1.18,-6.04)
+ const shadow=new T.Group()
+ const shade=new T.MeshBasicMaterial({color:0x070c0d})
+ box(0,.92,0,.39,1.5,.25,shade,shadow)
+ box(0,1.79,0,.27,.34,.26,shade,shadow)
+ shadow.visible=false;scene.add(shadow)
+ let haunt=37+random()*17,expires=0
+ const coastName=new T.Group()
+ if(level===1){
+   box(mailbox.x,.59,mailbox.z,.11,1.17,.12,wood)
+   box(mailbox.x,1.18,mailbox.z,.51,.39,.39,iron)
+   box(mailbox.x+.262,1.23,mailbox.z,.023,.05,.28,light)
+   box(mailbox.x,1.46,mailbox.z+.18,.08,.28,.05,new T.MeshLambertMaterial({color:0x99392a}))
+ }
+ if(level===2){
+   const letters=document.createElement('canvas');letters.width=512;letters.height=128
+   const c=letters.getContext('2d')!
+   c.fillStyle='#2d231d';c.font='italic 93px serif';c.textAlign='center';c.fillText('СЕМЁН',256,100)
+   const name=new T.Mesh(new T.PlaneGeometry(3,.8),new T.MeshBasicMaterial({map:new T.CanvasTexture(letters),transparent:true,opacity:.8,depthWrite:false}))
+   name.rotation.x=-Math.PI/2;coastName.add(name);coastName.position.set(-5,.035,-7.2);scene.add(coastName)
+ }
+ if(level===2){
+   const hull=new T.MeshBasicMaterial({color:0x10191f,fog:false})
+   const signal=new T.MeshBasicMaterial({color:0xff9951,fog:false})
+   box(0,.15,0,9,.78,1.8,hull,ship)
+   box(-3,1,0,1.8,1.3,1.36,hull,ship)
+   box(-3,2,0,.1,1.4,.1,hull,ship)
+   for(const x of [-3.6,-3,-2.4,4])box(x,1,0.93,.19,.12,.08,signal,ship)
+   box(-3,2.7,0,.16,.12,.12,signal,ship)
+   net.position.set(8.15,2.65,7.44)
+   const grid=new T.Mesh(new T.PlaneGeometry(2.6,1.72,12,8),new T.MeshBasicMaterial({color:0x63968a,wireframe:true,transparent:true,opacity:.6}))
+   grid.position.y=-.86;net.add(grid)
+   scene.add(net,ship)
+ }
+ const prints=new T.InstancedMesh(new T.CircleGeometry(1,7),new T.MeshBasicMaterial({color:0x191510,transparent:true,opacity:.65,depthWrite:false}),32)
+ prints.count=0;prints.frustumCulled=false;scene.add(prints)
+ let cursor=0,damp=0
+ const prev=new T.Vector3(),sole=new T.Object3D()
+ function print(i:number,x:number,z:number,angle:number){
+   sole.position.set(x,.026,z);sole.rotation.set(-Math.PI/2,0,angle,'YXZ');sole.scale.set(.063,.144,1)
+   sole.updateMatrix();prints.setMatrixAt(i,sole.matrix);prints.instanceMatrix.needsUpdate=true
+ }
+ let trail=false
  let elapsed=0
  function tick(dt:number,p:T.Vector3){
    elapsed+=dt
+   if(horizon){
+     horizon.visible=p.y>6
+     if(horizon.visible)horizon.material.opacity=.72+.27*Math.sin(elapsed*3.1)
+   }
    const cycle=elapsed/92,phase=(start+Math.floor(cycle))%3,next=(phase+1)%3
    const blend=T.MathUtils.smoothstep(cycle%1,.78,1)
    const mix=(id:number)=>(phase===id?1-blend:0)+(next===id?blend:0)
    const wet=mix(2),fog=mix(1)
+   if(shadow.visible&&(elapsed>expires||scene.userData.lookAway||p.y<0))shadow.visible=false
+   if(elapsed>=haunt&&p.y===0){
+     haunt=elapsed+48+random()*55
+     if(!scene.userData.gentle&&Number.isFinite(scene.userData.facing)){
+       const a=scene.userData.facing+(random()>.5?1:-1)*.86
+       shadow.position.set(p.x-8*Math.sin(a),0,p.z-8*Math.cos(a))
+       shadow.rotation.y=a;shadow.visible=true;expires=elapsed+1.35
+       scene.userData.hauntAngle=a
+     }
+   }
+   const budget=scene.userData.budget??0
+   drops.count=Math.floor(drops.instanceMatrix.count*(1-budget*.19))
+   const roof=roofs[level].findIndex(([x,z,w,h])=>Math.abs(p.x-x)<w&&Math.abs(p.z-z)<h)
+   scene.userData.roof=roof<0?0:roof%2+1
+   scene.userData.wet=p.y>=0?wet:0
+   if(wet>.3)damp=32
+   else damp-=dt
+   if(forest&&!trail&&scene.userData.answered){
+     trail=true
+     for(let i=0;i<10;i++)print(i,-10-.21*i+(i%2?.1:-.1),3.48+i*.34,-.53)
+     prints.count=10;cursor=10
+   }
+   if(damp>0&&roof<0&&p.y===0&&prev.distanceToSquared(p)>.36){
+     const angle=Math.atan2(p.x-prev.x,p.z-prev.z),side=cursor%2?.105:-.105
+     print(cursor,p.x+side*Math.cos(angle),p.z-side*Math.sin(angle),angle)
+     cursor=cursor===31?(trail?10:0):cursor+1
+     prints.count=Math.min(32,prints.count+1);prev.copy(p)
+   }
+   if(damp<=0){cursor=prints.count=trail?10:0}
+   if(level===2){
+     coastName.visible=Math.cos(elapsed/15)<-.5
+     ship.position.set((elapsed*.91+8)%52-26,-.18+.04*Math.sin(elapsed),-24)
+     ship.rotation.z=.018*Math.sin(elapsed*.67)
+     scene.userData.ship=Math.abs(ship.position.x)<.7
+     net.rotation.x=.14*Math.sin(elapsed*1.6)+.07*Math.sin(elapsed*3.1)
+   }
    drops.visible=wet>.01&&p.y>=0
    if(drops.visible){drops.position.y=8-(elapsed*8)%8;drops.material.opacity=wet*.49}
    if(sky&&p.y>=0){sky.near=12-fog*9-wet*5;sky.color.copy(clear).lerp(grey,fog*.64+wet*.26)}
    if(level===2)return
    rotor.rotation[forest?'y':'z']+=dt*(.52+wet*1.45+.2*Math.sin(elapsed*.72))
-   motes.visible=p.y>=0&&(forest||switchOn)
+   motes.visible=budget<3&&p.y>=0&&(forest||switchOn)
    motes.rotation.y=elapsed*.49;motes.position.y=(forest?.58:.38)+Math.sin(elapsed*1.45)*.26
 
  }
  return {tick,action(aim:(point:T.Vector3,d:number,r:number)=>boolean,say:(s:string)=>void){
+   if(level===1&&aim(mailbox,2.32,.42))return {label:'Почтовый ящик · письмо '+(letter%3+1),act(){
+     say(['17 ноября. Не открывай калитку, даже если снаружи ты сам.','18 ноября. Калитку открыли в 03:00. На дворе всё ещё семнадцатое.','16 ноября. Никита, письмо из завтрашней ночи уже у тебя в руках.'][letter++%3])
+   }}
+   if(level===2&&coastName.visible&&aim(coastName.position,3,1))return {label:'Рассмотреть надпись',act(){say('Семён. Так звали лоцмана, пропавшего в ту ночь. Следы уходят в воду.')}}
    if(level===2||!aim(marker,2.25,.31))return
    if(forest)return {label:'Свериться с метеостанцией',act(){
      const phase=(start+Math.floor(elapsed/92))%3

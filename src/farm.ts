@@ -172,10 +172,16 @@ export function createFarm() {
   const eye = new T.MeshStandardMaterial({ color: 0x141210, roughness: .35 })
 
   const herd: { head: T.Group, tail: T.Mesh, tuft: T.Mesh }[] = []
+  const glance=new T.Vector3()
   function animateHerd(time: number) {
+    workshopGlass.rotation.x=scene.userData.engine?.033*Math.sin(52*time):0
     herd.forEach(({ head, tail, tuft }, i) => {
       const t = time + i * 2.3
-      head.rotation.y = Math.sin(t * .65) * .14
+      const seeker=scene.userData.hunter
+      const watching=seeker&&head.parent!.position.distanceToSquared(seeker)<49
+      if(watching)head.parent!.worldToLocal(glance.copy(seeker))
+      const yaw=watching?T.MathUtils.clamp(Math.atan2(glance.x,glance.z),-.76,.76):Math.sin(t*.65)*.14
+      head.rotation.y+=(yaw-head.rotation.y)*.09
       head.rotation.x = .1 + i * .045 + Math.pow(Math.max(0, Math.sin(t * .47)), 4) * .32
       tail.rotation.z = .24 * Math.sin(t * 2.3)
       tail.position.x = Math.sin(tail.rotation.z) * .38
@@ -621,6 +627,9 @@ export function createFarm() {
   const seat=mesh(new T.TorusGeometry(.26,.044,6,16),trim,-19,.595,-4.5);seat.rotation.x=Math.PI/2
   block(-19.89,-3.9,.26,.38,.04,trim,.88)
   mesh(new T.CylinderGeometry(.083,.083,.15,10),material(0xe8dbc6),-19.84,1,-3.9)
+  const workshopGlass=block(-16.8,10.84,1.98,.044,.32,glass,2.54)
+  workshopGlass.name="workshop-glass"
+  for(const x of [-17.79,-16.8,-15.81])block(x,10.88,.054,.04,.35,trim,2.53)
   // Through workshop. Keep the centre aisle clear between both doors.
   for(const x of [-19.5,-14.1]){
     block(x,8.4,.19,4.7,2.88,timber,0,true)

@@ -1,10 +1,11 @@
 const {app, BrowserWindow, protocol, net, shell, dialog, Menu} = require('electron')
 const path = require('node:path')
 const {pathToFileURL} = require('node:url')
+const admin=require('./package.json').name==='nikita-horror-admin'
 const home='nikita://game/'
 protocol.registerSchemesAsPrivileged([{scheme:'nikita',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}])
-require('node:fs').mkdirSync(path.join(app.getPath('appData'),'NikitaHorror-Admin'),{recursive:true})
-app.setPath('userData',path.join(app.getPath('appData'),'NikitaHorror-Admin'))
+require('node:fs').mkdirSync(path.join(app.getPath('appData'),admin?'NikitaHorror-Admin':'NikitaHorror'),{recursive:true})
+app.setPath('userData',path.join(app.getPath('appData'),admin?'NikitaHorror-Admin':'NikitaHorror'))
 app.commandLine.appendSwitch('disable-http-cache')
 let win
 if(!app.requestSingleInstanceLock())app.quit()
@@ -22,9 +23,12 @@ else {
   win=new BrowserWindow({title:'NIKITA HORROR',width:1280,height:720,minWidth:800,minHeight:480,backgroundColor:'#0e1518',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}})
   const wc=win.webContents
   wc.session.setPermissionRequestHandler((_wc,_permission,answer)=>answer(_permission==='pointerLock'||_permission==='fullscreen'))
-  wc.session.on('will-download',event=>event.preventDefault())
+  wc.session.on('will-download',(event,item,source)=>{
+    if(source===wc&&item.getURL().startsWith('blob:')&&item.getFilename()==='Nikita-save.json'&&item.getMimeType()==='application/json')return
+    event.preventDefault()
+  })
   win.on('page-title-updated',e=>e.preventDefault())
-  win.setTitle('NIKITA HORROR 19 — ADMIN   |   F8')
+  win.setTitle(admin?'NIKITA HORROR 20 — ADMIN   |   F8':'NIKITA HORROR 20')
   win.on('unresponsive',async()=>{
    const result=await dialog.showMessageBox(win,{message:'Игра не отвечает',buttons:['Подождать','Перезагрузить']})
    if(result.response===1&&!wc.isDestroyed())wc.reloadIgnoringCache()

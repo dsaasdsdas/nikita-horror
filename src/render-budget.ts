@@ -197,7 +197,7 @@ export function forestView(scene:T.Scene){
  scene.onBeforeRender=(_renderer,_scene,camera)=>{
    view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    const range=scene.fog instanceof T.Fog?scene.fog.far:38
-   for(const run of batches)run(view,camera,range,range<=25)
+   for(const run of batches)run(view,camera,range,range<=25||scene.userData.budget>=2)
  }
 }
 
@@ -240,7 +240,7 @@ export function prepareView(scene:T.Scene,mainCamera:T.PerspectiveCamera,boxes:T
    vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
    view.setFromProjectionMatrix(vp)
    const range=scene.fog instanceof T.Fog?scene.fog.far:38
-   const low=range<=25
+   const low=range<=25||scene.userData.budget>=2
    if(ridge){ridge.position.set(camera.position.x*.8,-1,camera.position.z+camera.far-2);ridge.updateMatrixWorld()}
    atmosphere(camera,view,low)
    for(const run of batches)run(view,camera,range,low)

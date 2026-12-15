@@ -50,6 +50,7 @@ export function attachFarmPlayer(
   let lastY = 0
   let eyeHeight = 1.49
   let stamina = 100
+  let lastPush=-Infinity, quickRun=false, pushed=false
   let sprintLocked = false
   let regenDelay = 0
   let speed = 0
@@ -107,6 +108,7 @@ export function attachFarmPlayer(
   }
 
   function reset() {
+    lastPush=-Infinity;quickRun=pushed=false
     keys.clear()
     stick.set(0, 0)
     paintStick()
@@ -193,11 +195,19 @@ export function attachFarmPlayer(
   stickZone.addEventListener('pointermove', event => {
     if (event.pointerId !== movePointer) return
     stick.set((event.clientX - startX) / 33, (startY - event.clientY) / 33).clampLength(0, 1)
+    if(stick.length()<.19)stick.set(0,0)
+    if(stick.y>.78&&!pushed){
+      const now=performance.now()
+      quickRun=ui.classList.contains('double-run')&&now-lastPush<360
+      lastPush=now;pushed=true
+    }
+    if(stick.y<.34)pushed=quickRun=false
     paintStick()
   })
   stickZone.addEventListener('lostpointercapture', event => {
     if (event.pointerId !== movePointer) return
     movePointer = undefined
+    pushed=quickRun=false
     stick.set(0, 0)
     paintStick()
   })
@@ -251,7 +261,7 @@ export function attachFarmPlayer(
     const low = !frozen && (touchLow || keys.has(bindings.crouch) || (bindings.crouch==="ControlLeft"&&keys.has("ControlRight")) ||
       (crouch && blockedAt(feet.x,feet.y,floor,1.49)))
     crouch = low
-    const wantsSprint = !frozen && (sprintPointer !== undefined || keys.has(bindings.sprint) ||
+    const wantsSprint = !frozen && (quickRun || sprintPointer !== undefined || keys.has(bindings.sprint) ||
       (bindings.sprint === 'ShiftLeft' && keys.has('ShiftRight')))
     const lateral = frozen ? 0 : Number(keys.has(bindings.right)) - Number(keys.has(bindings.left)) + stick.x
     const forward = frozen ? 0 : Number(keys.has(bindings.forward)) - Number(keys.has(bindings.back)) + stick.y

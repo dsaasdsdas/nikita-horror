@@ -14,7 +14,8 @@ import * as T from 'three'
 import { attachFarmPlayer, defaultKeys } from './farm-player'
 import { attachNight, farmLayout, hunters } from './night-play'
 import { createHunterModel, createNikita, equipHunters } from './characters'
-import { attachVoice } from './hunter-voices'
+import {journal} from './journal'
+import { attachVoice,recording } from './hunter-voices'
 import { createHotbar } from './inventory-ui'
 import { createAudio } from './audio'
 import './farm-preview.css'
@@ -36,23 +37,38 @@ function checksum(data:string){
   for(let i=0;i<data.length;i++)n=Math.imul(n^data.charCodeAt(i),16777619)
   return (n>>>0).toString(36)
 }
-function readSave() {
-  try {
-    const current=localStorage.getItem(codeKey)
-    if(current&&current.length>32768)return {}
-    const raw=JSON.parse(current??localStorage.getItem(legacyKey)??'{}')
-    if(!raw||typeof raw!=='object')return {}
-    if('payload' in raw)return typeof raw.payload==='string'&&checksum(raw.payload)===raw.check?JSON.parse(raw.payload)??{}:{}
-    return current===null?{...raw,wallet:undefined}:{}
-  }
-  catch { return {} }
+function decode(raw:string|null){
+  if(!raw||raw.length>32768)return
+  try{
+    const obj=JSON.parse(raw)
+    if(typeof obj?.payload!=='string'||obj.check!==checksum(obj.payload))return
+    const data=JSON.parse(obj.payload)
+    if(data&&typeof data==='object'&&!Array.isArray(data)&&Number.isInteger(data.completed)&&data.completed>=0&&data.completed<=3&&typeof data.profile==='string')return data
+  }catch{return}
+}
+function readSave(){
+  try{
+    const data=decode(localStorage.getItem(codeKey))??decode(localStorage.getItem(codeKey+'.backup'))
+    if(data)return data
+    const old=localStorage.getItem(legacyKey)
+    if(old&&old.length<=32768)return {...JSON.parse(old),wallet:undefined}
+  }catch{return {}}
+  return {}
 }
 const stored = readSave()
 let introSeen=!!stored.introSeen
 const clamp = (value: unknown, fallback: number, low: number, high: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback
+const actionIds=['sprint','crouch','dart','decoy','discard']
+const validOrder=Array.isArray(stored.actionOrder)&&stored.actionOrder.length===actionIds.length&&actionIds.every(id=>stored.actionOrder.includes(id))
 const settings = {
-  profile: (Object.hasOwn(profiles, stored.profile) ? stored.profile : coarse ? 'Low' : 'High') as keyof typeof profiles,
+  actionOrder:(validOrder?stored.actionOrder:[...actionIds]) as string[],
+  profile: (typeof stored.profile==='string'&&Object.hasOwn(profiles, stored.profile) ? stored.profile : coarse ? 'Low' : 'High') as keyof typeof profiles,
+  nightmare:stored.nightmare===true,
+  captions:stored.captions===true,daily:stored.daily===true,
+  breath:clamp(stored.breath,1,0,1), steps:clamp(stored.steps,1,0,1),
+  opacity:clamp(stored.opacity,1,.35,1),leftHand:stored.leftHand===true,
+  doubleRun:stored.doubleRun===true, hints:stored.hints!==false, gentle:stored.gentle===true,
   volume: clamp(stored.volume, .8, 0, 1),
   music: clamp(stored.music, .55, 0, 1),
   voices: clamp(stored.voices, clamp(stored.effects, .8, 0, 1), 0, 1),
@@ -75,7 +91,7 @@ for (const key of Object.keys(defaultKeys) as (keyof typeof defaultKeys)[]) {
 let tokens=Math.floor(clamp(stored.tokens,0,0,99999))
 let completed = Math.floor(clamp(stored.completed, 0, 0, 3))
 const value=(id:string,max:number)=>Math.floor(clamp(stored.wallet?.[id],0,0,max))
-const wallet:Wallet={fat:value('fat',99999),skin:value('skin',5),owned:value('owned',31),worn:value('worn',7),seen:value('seen',7),free:value('free',Date.now()+300000)}
+const wallet:Wallet={fat:value('fat',99999),skin:value('skin',7),owned:value('owned',127),worn:value('worn',7),seen:value('seen',7),free:value('free',Date.now()+300000)}
 wallet.worn &= wallet.seen | 4 | (completed>=2?3:completed)
 equipHunters(wallet.worn)
 if(!(wallet.owned&(1<<(wallet.skin-1))))wallet.skin=0
@@ -85,6 +101,7 @@ function bonus(){
 bonus()
 const notesFound: boolean[] = [0, 1, 2].map(index => Array.isArray(stored.notes) && stored.notes.includes(index))
 const perfectNights: boolean[] = [0, 1, 2].map(index => Array.isArray(stored.perfect) && stored.perfect[index] === true)
+if(perfectNights.some(Boolean))wallet.owned|=32
 // Night selection lives in the save, never in the URL: a player cannot unlock
 // or jump into a night by editing the address bar.
 let currentNight = Math.floor(clamp(stored.currentNight, Math.min(completed + 1, 3), 1, 3))
@@ -103,6 +120,12 @@ const loopChoice=readChoice()
 const level = loopChoice?4:currentNight
 const trio=loopChoice==='all'
 const rival=level===3?forestWolf:hunters[level===4?(loopChoice==='random'?Math.floor(Math.random()*3):Math.floor(clamp(Number(loopChoice),0,0,2))):level-1]
+const shift=level===4?Math.trunc(clamp(Number(sessionStorage.getItem('shift20')),0,0,9999)):0
+sessionStorage.removeItem('shift20')
+const today=Math.floor(Date.now()/86400000)
+const manual=import.meta.env.VITE_ADMIN==='1'?Number(sessionStorage.getItem('layout20')):0
+const seed=Number.isInteger(manual)&&manual>0&&manual<=2147483646?manual:settings.daily?today:1+Math.floor(Math.random()*2147483645)
+const logbook=journal(stored.history,level,(trio?'Буся и Ася':rival.name)+(settings.nightmare?' · Кошмар':'')+(shift?' · сверхурочно':''))
 let movie:{start:number,draw:ReturnType<typeof film>,ending:boolean}|undefined
 document.title = 'Ночь ' + level + ' · ' + names[level - 1]
 const controls = Object.entries({
@@ -115,8 +138,12 @@ function save() {
     const payload=JSON.stringify({
       ...settings, introSeen, completed, wallet, currentNight,
       notes: notesFound.flatMap((found, index) => found ? [index] : []),
-      perfect: perfectNights, tokens,
+      perfect: perfectNights, tokens, history:logbook.save(),
     })
+    const previous=localStorage.getItem(codeKey)
+    if(previous&&decode(previous)&&JSON.parse(previous).payload!==payload){
+      try{localStorage.setItem(codeKey+'.backup',previous)}catch{ /* A full disk must not block writing the primary save. */ }
+    }
     localStorage.setItem(codeKey,JSON.stringify({payload,check:checksum(payload)}))
     if(import.meta.env.VITE_ADMIN!=='1')localStorage.removeItem(legacyKey)
   } catch { /* The current match remains playable with storage disabled. */ }
@@ -145,7 +172,7 @@ root.innerHTML = `
   <div class="night-damage" aria-hidden="true"></div>
   <div id="rotate">↻　Поверните телефон горизонтально</div>
   <div id="scare" class="scare" aria-hidden="true"><img src="assets/scare/nikita-face.png" alt=""><b id="hunt-title" hidden>Охота началась…</b></div>
-  <p id="subtitle" class="subtitle" role="status" hidden></p>
+  <output id="direction20" hidden></output><p id="subtitle" class="subtitle" role="status" hidden></p>
   <p id="prompt" class="farm-prompt" role="status" hidden></p>
   <p id="feedback" role="status" hidden></p>
   <button id="exit-hide" hidden>Выйти из укрытия</button>
@@ -178,7 +205,7 @@ root.innerHTML = `
           '<b>Ночь ' + night + '</b><span>' + names[night - 1] +
           '</span><small>' + (night > maxUnlocked ? 'Закрыто' : night<=maxUnlocked && perfectNights[night - 1] ? 'Без царапин' : night <= maxUnlocked && night <= completed ? 'Пройдена' : 'Доступна') + '</small></button>').join('')}
       </div>
-      <p id="secret-progress" class="secret-progress" ${notesFound.some(Boolean) ? '' : 'hidden'}>Записки: ${notesFound.slice(0,2).filter(Boolean).length}/2</p>
+      <p id="secret-progress" class="secret-progress" ${notesFound.some(Boolean) ? '' : 'hidden'}>Записки: ${notesFound.filter(Boolean).length}/3</p>
       <div id="collection" hidden><h2>Предметы</h2>
       <canvas id="medal" width="512" height="512"></canvas>
       <h3>Жетон «03:00» · ×${tokens}</h3>
@@ -236,7 +263,32 @@ root.innerHTML = `
         <button id="finale-skip">Пропустить</button>
       </div>
       <form id="settings" hidden>
-        <h2>Настройки</h2>
+        <header class="settings20"><h2>Настройки</h2><button type="submit">Готово</button></header>
+        <details class="prefs20"><summary>Управление и доступность</summary>
+          <label>Сторона шагов искателя <input id="captions" type="checkbox"></label>
+          <label>Джойстик справа <input id="leftHand" type="checkbox"></label>
+          <div class="order20" id="order20"></div><button type="button" id="reset20">Сбросить порядок кнопок</button>
+          <label>Двойной наклон вперёд для бега <input id="doubleRun" type="checkbox"></label>
+          <label>Видимость кнопок <input id="opacity" type="range" min=".35" max="1" step=".05"></label>
+          <label>Подсказки после 90 секунд <input id="hints" type="checkbox"></label>
+          <label>Смягчить вспышки и качание <input id="gentle" type="checkbox"></label>
+          <small>Поменяй кнопки местами, перетащив одну на другую. Озвучка Никиты временная, синтезированная.</small>
+          <label>Дыхание <input id="breath" type="range" min="0" max="1" step=".05"></label>
+          <label>Шаги <input id="steps" type="range" min="0" max="1" step=".05"></label>
+          <button type="button" id="stereoL">◀ Левый</button> <button type="button" id="stereoR">Правый ▶</button>
+        </details>
+        <details class="prefs20" id="archive20"><summary>Журнал, повторы и сохранение</summary>
+          <output id="ready20"></output>
+          <label>Кошмар · дальние тайники и редкие подсказки <input id="nightmare" type="checkbox"></label>
+          <label>Задание дня · пройди ночь без урона <input id="daily" type="checkbox"></label>
+          <p>Общая расстановка №${today} · смена в 00:00 UTC. Изменение перезапустит меню.</p>
+          ${notesFound.every(Boolean)&&completed===3?'<details><summary>Эпилог · Вторая касса</summary><p>03:01. На обороте чека три подписи. Почерк у всех один. Никита снимает бейдж с кассы и выходит на свет. Впервые колокол звонит за его спиной. Кассир смотрит на часы и вычёркивает семнадцатую смену.</p></details>':''}
+          <button type="button" id="export20">Экспорт</button>
+          <label>Импорт JSON <input type="file" id="import20" accept=".json"></label>
+          <button type="button" id="intro20" ${!introSeen?'hidden':''}>Предыстория</button>
+          <button type="button" id="ending20" ${completed<3?'hidden':''}>Финал</button>
+          <div id="runs20"></div>
+        </details>
         <label>Фото жетона <input id="coin-image" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label>Графика <select id="menu-profile">
           ${Object.keys(profiles).map(name => '<option>' + name + '</option>').join('')}
@@ -259,7 +311,7 @@ root.innerHTML = `
           <legend>Клавиши</legend>
           ${controls.map(([key, label]) => '<label>' + label + '<button type="button" data-bind="' + key + '"></button></label>').join('')}
         </fieldset>
-        <button type="submit">Готово</button>
+
         <button type="button" id="quit-night" hidden>Выйти в меню</button>
       </form>
     </section>
@@ -348,7 +400,7 @@ function applyAudioVolumes() {
   menuTrack.volume=settings.music*settings.volume
   menuPlayback()
   gameAudio.setVolumes({
-    master: settings.volume,
+    breath:settings.breath,steps:settings.steps,master: settings.volume,
     music: settings.musicOn ? settings.music*(speaking?.3:1) : 0,
     sfx: settings.effectsOn ? settings.effects : 0,
     ambient: settings.ambientOn ? settings.ambient : 0,
@@ -384,6 +436,7 @@ find('items').onclick=()=>{
 }
 find('leave-items').onclick=()=>show(menu)
 function show(panel: HTMLElement) {
+  find('archive20').hidden=!!root.classList.contains('is-playing')
   inMenu=panel===menu||panel===loop||(inMenu&&[form,collection].includes(panel))
   menuPlayback()
   for (const candidate of [collection, menu, loop, story, controlsPanel, briefing, result, form]) candidate.hidden = candidate !== panel
@@ -400,16 +453,18 @@ function setProfile(value: keyof typeof profiles) {
   applyProfile()
 }
 menuProfile.addEventListener('change', () => setProfile(menuProfile.value as keyof typeof profiles))
-for (const key of ['volume', 'music', 'voices', 'effects', 'ambient', 'mouse', 'touch', 'touchSize'] as const) {
+for (const key of ['opacity','breath','steps','volume', 'music', 'voices', 'effects', 'ambient', 'mouse', 'touch', 'touchSize'] as const) {
   const input = find<HTMLInputElement>(key)
   input.value = String(settings[key])
   input.addEventListener('input', () => {
     settings[key] = input.valueAsNumber
+    root.style.setProperty('--opacity',String(settings.opacity))
     root.style.setProperty('--touch-size', String(settings.touchSize))
     applyAudioVolumes()
     save()
   })
 }
+root.style.setProperty('--opacity',String(settings.opacity))
 root.style.setProperty('--touch-size', String(settings.touchSize))
 const minimap = find<HTMLInputElement>('minimap')
 minimap.checked = settings.minimap
@@ -472,12 +527,79 @@ find('controls-reset').addEventListener('click', () => {
 })
 find('controls-done').addEventListener('click', () => openBriefing())
 
-const storyVoice=attachVoice('Буся',subtitle)
+const narration=new Audio()
+registerClip('narration',narration);applyAudioVolumes()
+const storyVoice=attachVoice('Буся',subtitle,narration)
+const order=find('order20')
+function paintOrder(){
+  order.replaceChildren()
+  const actions=root.querySelector('.farm-actions')!
+  settings.actionOrder.forEach((id,i)=>{
+    const original=find(id)
+    actions.insertBefore(original,find('interact'))
+    original.style.gridColumn='auto';original.style.gridRow='auto'
+    const tile=document.createElement('button');tile.type='button';tile.textContent=original.getAttribute('aria-label')||original.textContent
+    tile.onpointerdown=e=>{tile.setPointerCapture(e.pointerId);tile.classList.add('held')}
+    tile.onlostpointercapture=()=>tile.classList.remove('held')
+    tile.onpointerup=e=>{
+      const dest=document.elementFromPoint(e.clientX,e.clientY)
+      const j=Array.from(order.children).findIndex(el=>el===dest)
+      if(j<0||i===j)return
+      const ids=settings.actionOrder
+      ;[ids[i],ids[j]]=[ids[j],ids[i]]
+      paintOrder();save()
+    }
+    order.append(tile)
+  })
+}
+paintOrder()
+find('reset20').onclick=()=>{settings.actionOrder=[...actionIds];paintOrder();save()}
+const nightmare=find<HTMLInputElement>('nightmare')
+nightmare.checked=settings.nightmare
+nightmare.onchange=()=>{settings.nightmare=nightmare.checked;settings.daily=false;save();location.reload()}
+const daily=find<HTMLInputElement>('daily')
+daily.checked=settings.daily
+daily.onchange=()=>{settings.daily=daily.checked;settings.nightmare=false;save();sessionStorage.removeItem('layout20');location.reload()}
+for(const key of ['captions','leftHand','doubleRun','hints','gentle'] as const){
+ const box=find<HTMLInputElement>(key)
+ box.checked=settings[key]
+ const update=()=>{settings[key]=box.checked;root.classList.toggle(key==='doubleRun'?'double-run':key,box.checked)}
+ update();box.onchange=()=>{update();save()}
+}
+find('stereoL').onclick=()=>gameAudio.stereo(-1)
+find('stereoR').onclick=()=>gameAudio.stereo(1)
+logbook.show(find('runs20'))
+find('export20').onclick=()=>{
+ try{
+   save()
+   const raw=localStorage.getItem(codeKey)
+   if(!raw||!decode(raw))throw Error()
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,game:'NIKITA',raw})],{type:'application/json'}))
+   a.download='Nikita-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }catch{alert('Не удалось сохранить файл.')}
+}
+const restore=find<HTMLInputElement>('import20')
+restore.onchange=async()=>{
+ try{
+   const f=restore.files?.[0];if(!f)return
+   if(f.size>65536)throw Error()
+   const obj=JSON.parse(await f.text())
+   if(obj.version!==2||obj.game!=='NIKITA'||typeof obj.raw!=='string'||!decode(obj.raw))throw Error()
+   if(!confirm('Заменить текущий прогресс сохранением из файла?'))return
+   const prev=localStorage.getItem(codeKey)
+   if(prev&&decode(prev))localStorage.setItem(codeKey+'.backup',prev)
+   localStorage.setItem(codeKey,obj.raw);sessionStorage.removeItem('cycle-choice');location.reload()
+ }catch{alert('Не удалось импортировать сохранение. Проверь файл и версию.')}finally{restore.value=''}
+}
+let replay=false
+find('intro20').onclick=()=>{if(introSeen){replay=true;runFilm(false)}}
+find('ending20').onclick=()=>{if(completed>=3){replay=true;runFilm(true)}}
 const openShop=boutique(wallet,()=>completed,()=>tokens,save)
 find('shop').onclick=()=>{bonus();save();openShop(false)}
 find('roster').onclick=()=>{bonus();save();openShop(true)}
 function runFilm(ending:boolean){
-  if(!ending&&introSeen){openBriefing();return}
+  if(!replay&&!ending&&introSeen){openBriefing();return}
   if(!ending){introSeen=true;save()}
   show(story)
   story.hidden=ending
@@ -500,6 +622,7 @@ function endFilm(){
   finaleOverlay.hidden=true
 
   save()
+  if(replay){replay=false;show(menu);return}
   show(ending?loop:controlsPanel)
 }
 find('cycle').onclick=()=>{
@@ -520,7 +643,7 @@ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-cycle]'))but
 finaleSkip.onclick=endFilm
 
 function openBriefing() {
-  find('cast').textContent = trio?'Буся · Ася':rival.name + ' · ' + rival.nick
+  find('cast').textContent = (trio?'Буся · Ася':rival.name + ' · ' + rival.nick)+(settings.nightmare?' · Кошмар':settings.daily?' · Задание дня без урона':'')+(shift?' · Смена '+(shift+1):'')
   show(briefing)
   startCast()
   overlay.scrollTop=0
@@ -626,7 +749,7 @@ async function verifyAssets(){
   await Promise.all(Array.from({length:5},async()=>{
     while(next<entries.length){
       const [path,integrity]=entries[next++]
-      const r=await fetch(import.meta.env.BASE_URL+path,{integrity,cache:'force-cache'})
+      const r=await fetch(import.meta.env.BASE_URL+path,{integrity,redirect:"error",cache:'force-cache'})
       if(!r.ok)throw new Error('Не удалось загрузить '+path)
       await r.body?.pipeTo(new WritableStream())
     }
@@ -647,7 +770,7 @@ async function boot() {
   renderer.shadowMap.autoUpdate = false
   loadingStep('Загрузка локации…', 45)
   const farm = level === 1 ? (await import('./farm')).createFarm() : undefined
-  const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):level===3?m.forest():m.coast())
+  const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):level===3?m.forest(seed):m.coast())
   const map = farm ?? other!
   const kit13=fieldKit(level,map.scene,map.blockers,renderer,()=>settings.effectsOn?settings.effects*settings.volume:0,wallet.skin)
   if(level<4)find('briefing').querySelector('h2')!.textContent+=' · '+map.scene.name
@@ -674,8 +797,24 @@ async function boot() {
     renderer.setSize(width, height, false)
   }
 
+  let adaptiveScale=1,quality=0,stable=0
+  function adjust(){
+    const base=profiles[settings.profile]
+    const distance=Math.max(Math.min(base.distance,29),base.distance-quality*4)
+    if(scene.fog instanceof T.Fog)scene.fog.far=distance
+    camera.far=distance+7;camera.updateProjectionMatrix()
+    scene.userData.budget=quality
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,base.resolution)*adaptiveScale)
+    const size=Math.min(base.shadow,quality===0?2048:quality===1?1024:512)
+    renderer.shadowMap.enabled=size>0&&quality<3
+    if(size&&moon.shadow.mapSize.x!==size){
+      moon.shadow.map?.dispose();moon.shadow.map=null;moon.shadow.mapSize.setScalar(size)
+    }
+    renderer.shadowMap.needsUpdate=moon.shadow.needsUpdate=true
+  }
   applyProfile = () => {
-    const values = profiles[settings.profile]
+    adaptiveScale=1;quality=stable=0
+
     for (const item of scene.children) {
       if(item instanceof T.InstancedMesh&&item.name==='meadow')item.count=Math.floor(item.userData.fullCount*(settings.profile==='Low'?.36:settings.profile==='Medium'?.7:1))
       if(item instanceof T.InstancedMesh&&item.name==="meadow")item.userData.density=item.count
@@ -684,17 +823,7 @@ async function boot() {
       item.count = Math.ceil(item.instanceMatrix.count * density)
       item.userData.density=item.count
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, values.resolution))
-    renderer.shadowMap.enabled = values.shadow > 0
-    if (values.shadow > 0 && moon.shadow.mapSize.x !== values.shadow) {
-      moon.shadow.map?.dispose()
-      moon.shadow.map = null
-      moon.shadow.mapSize.setScalar(values.shadow)
-    }
-    renderer.shadowMap.needsUpdate = true
-    moon.shadow.needsUpdate = true
-    if (scene.fog instanceof T.Fog) scene.fog.far = values.distance
-    camera.far = values.distance + 7
+    adjust()
     resize()
   }
 
@@ -732,12 +861,17 @@ async function boot() {
     root.querySelector<HTMLElement>('.night-bars')!.hidden = true
     prompt.hidden = feedback.hidden = true
     canvas.classList.remove('drunk')
+    if(!skipped){logbook.finish(win,message,night.hud().health,find('result-text'));save()}
     result.className=win?'':'caught lost-'+level
-    let reward=''
+    let reward=settings.daily&&win&&!skipped?(night.hud().health===2?' · Задание дня выполнено!':' · Задание дня осталось') : ''
     if(win&&!skipped){
+      const before=wallet.owned
+      if(night.hud().health===2)wallet.owned|=32
+      if(new Set(logbook.save().filter(r=>r.won).map(r=>r.route)).size>=2)wallet.owned|=64
+      if(before!==wallet.owned)reward+=' · Новый облик в магазине!'
       const amount=level===4?2:1,rare=Math.random()<.1
       wallet.fat+=amount;if(rare)tokens++;bonus();save()
-      reward='  +'+amount+' ЖТ'+(rare?' · +1 жетон Fortnite':'')
+      reward+='  +'+amount+' ЖТ'+(rare?' · +1 жетон Fortnite':'')
     }
     if(win&&!skipped&&level!==3){
       voice.say('escape')
@@ -758,6 +892,16 @@ async function boot() {
     find('result-title').textContent=win?(level===4?'Смена окончена':'Ночь пройдена'):'Пойман'
     find('result-text').textContent = message+reward+(win?'':level===2?'\nПопробуй другой сигнал — маяк или колокол.':'\nСначала оторвись от погони, потом прячься.')
     const primary = find<HTMLButtonElement>('result-primary')
+    if(level===4&&win&&!skipped){
+      const overtime=document.createElement('button')
+      overtime.textContent='Остаться на смену №'+(shift+2)+' · сложнее'
+      overtime.onclick=()=>{
+        sessionStorage.setItem('shift20',String(shift+1))
+        sessionStorage.setItem('nikita-auto-brief','1')
+        location.reload()
+      }
+      primary.after(overtime)
+    }
     primary.hidden = win && level === 3
     primary.textContent = win&&level===2?'К выбору ночи':level===4?'Выбрать искателя':win ? 'Следующая ночь' : 'Повторить ночь'
     primary.onclick = () => {
@@ -789,12 +933,14 @@ async function boot() {
   const radio=createRadio(()=>settings.musicOn?settings.music*settings.volume:0,()=>clipVolume("radio"),active=>{radioActive=active;applyAudioVolumes()})
   const pausedClips=new Set<HTMLAudioElement>()
   for(const name of ['asya','loss','goat','milk','goatOld','coinGoat','rat','chase','keeper141','twig',...(level===3?['code312','code123','code231']:[])]){
-    registerClip(name,new Audio(import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
+    const line=['goat','goatOld','coinGoat'].indexOf(name)
+    const source=line>=0?recording('goat',line):name==='rat'?recording('rat',0):undefined
+    registerClip(name,new Audio(source??import.meta.env.BASE_URL+'assets/audio/'+name+'.mp3'))
     const input=find<HTMLInputElement>(name+'-file')
     if(!input)continue
     input.onchange=()=>{
       const f=input.files?.[0]
-      if(!f)return
+      if(!f||!f.type.startsWith('audio/')||f.size>16*1024*1024)return
       const old=clips.get(name)
       if(old){
         old.pause()
@@ -809,7 +955,14 @@ async function boot() {
   busya.volume=clipVolume('busya')
   const voice = attachVoice(rival.name,subtitle,busya)
   let lastFlash=-Infinity
+  let soundTimer=0
   const night = attachNight({kit13,
+    nightmare:settings.nightmare,shift,seed,fixed:!!manual||settings.daily,footCaption:(person,side)=>{
+      if(!settings.captions)return
+      const text=find("direction20");text.textContent=person+" · "+side;text.hidden=false
+      clearTimeout(soundTimer);soundTimer=window.setTimeout(()=>text.hidden=true,850)
+    },
+    hints:()=>settings.hints,lastDeath:logbook.death(),
     scene, camera, blockers, occluders, layout, level, rival,trio,
     fuelModel: "fuel" in map ? map.fuel.clone : undefined,
     surfaceAt: other?.surfaceAt,
@@ -950,6 +1103,17 @@ async function boot() {
     panel.className='beta-admin';document.body.append(panel)
     const commands:Record<string,string>={remove:'Убрать искателей',restore:'Вернуть искателей',time:'Ещё минута',god:'Бог',heal:'Здоровье',start:'Охота',spawn:'Вызвать искателя',key:'Ключ',part:'Деталь',kit:'Снаряжение',quest:'Задание',home:'На старт',jump:'Телепорт',win:'Завершить',close:'Закрыть'}
     panel.innerHTML='<h2>Пульт тестера</h2><p>До старта доступен выбор ночи. Координаты X и Z.</p><input type=number placeholder=X><input type=number placeholder=Z>'
+    panel.insertAdjacentHTML('beforeend','<canvas id="perf20" width="300" height="70"></canvas><output></output>')
+    const formSeed=document.createElement('button')
+    formSeed.textContent='Расстановка №'+seed+' · повторить по номеру'
+    formSeed.onclick=()=>{
+      if(started){alert('Открой пульт в меню до старта ночи.');return}
+      const raw=window.prompt('Номер расстановки, 0 для случайной',String(seed));if(raw===null)return
+      const next=Number(raw)
+      if(!Number.isInteger(next)||next<0||next>2147483646||started)return
+      sessionStorage.setItem('layout20',String(next));location.reload()
+    }
+    panel.append(formSeed)
     for(const [cmd,label] of Object.entries(commands)){
       if(level===3&&['time'].includes(cmd))continue
       if(level!==1&&['part','key','kit'].includes(cmd))continue
@@ -1167,7 +1331,7 @@ async function boot() {
   })
 
   let caption: ReturnType<typeof propCaption> | undefined
-  let adaptiveScale=1
+  let wasLow=false,rainWait=0,passedShip=false
   const mannequins=level===4?displays(scene,camera,blockers):undefined
   let lastMenuDraw=-Infinity
   function frame(now: number) {
@@ -1204,6 +1368,9 @@ async function boot() {
         rising=0;root.classList.remove('rising');player.look(level===1?-.75:0,0);player.freeze(false);night.setPrepare(level===1?25:20);voice.hero(9)
       }
       mannequins?.update(dt,player.feet())
+      scene.userData.gentle=settings.gentle
+      scene.userData.facing=camera.rotation.y
+      scene.userData.lookAway=Math.cos(camera.rotation.y-scene.userData.hauntAngle)>.86
       night.update(dt,Math.min(elapsed/1000,.32))
       if(night.losing()&&started){
         root.classList.add('spent')
@@ -1222,9 +1389,9 @@ async function boot() {
         return
       }
       const age=night.drinkAge()
-      const drunk=age>=900&&age<21000
+      const drunk=!settings.gentle&&age>=900&&age<21000
       canvas.classList.toggle('drunk',drunk)
-      if(drunk){
+      if(drunk&&!settings.gentle){
         camera.rotation.z+=.185*Math.sin(age*.003)
         camera.rotation.x+=.105*Math.cos(age*.004)
         camera.rotation.y+=.16*Math.sin(age*.0017)
@@ -1280,6 +1447,14 @@ async function boot() {
         find('health-fill').style.width = (state.health / 2 * 100) + '%'
         find('health-text').textContent = String(state.health)
       }
+      logbook.tick(elapsed/1000,player.feet(),state.health)
+      if(!wasLow&&player.crouching)gameAudio.play('cloth')
+      wasLow=player.crouching
+      rainWait-=Math.min(elapsed/1000,.05)
+      if(rainWait<=0&&level<4){rainWait=.22;gameAudio.rain(scene.userData.wet??0,scene.userData.roof??0)}
+      if(level===2&&scene.userData.ship!==passedShip&&scene.userData.ship!==undefined){
+        passedShip=scene.userData.ship;if(passedShip)gameAudio.play('horn')
+      }
       gameAudio.breathe(player.stamina)
       const stamina = Math.round(player.stamina)
       if (find('stamina-text').textContent !== String(stamina)){
@@ -1299,10 +1474,25 @@ async function boot() {
       samples.sort((a, b) => a - b)
       const p95 = samples[Math.ceil(samples.length * .95) - 1]
       telemetry.value = Math.round(samples.length * 1000 / sampledMs) + ' FPS · p95 ' + p95.toFixed(1) + ' мс'
-      const next= Math.max(.67,Math.min(1,adaptiveScale+(p95>45?-.11:p95<21?.04:0)))
-      if(Math.abs(next-adaptiveScale)>.015){
+      const slow=p95>26&&sampledMs/samples.length>19
+      stable=p95<20&&sampledMs/samples.length<17.6?stable+1:0
+      const floor=coarse?Math.min(.81,.8/profiles[settings.profile].resolution):.67
+      const next=Math.max(floor,Math.min(1,adaptiveScale+(slow?(p95>45?-.105:-.055):stable>=3?.035:0)))
+      if(Math.abs(next-adaptiveScale)>.001){
         adaptiveScale=next
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[settings.profile].resolution)*adaptiveScale)
+        const tier=coarse?(next<.65?3:next<.8?2:next<.94?1:0):0
+        if(quality!==tier){quality=tier;adjust()}
+        else renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[settings.profile].resolution)*next)
+      }
+      if(import.meta.env.VITE_ADMIN==='1'){
+        const graph=document.querySelector<HTMLCanvasElement>('#perf20')
+        if(graph){
+          const c=graph.getContext('2d')!,info=renderer.info.render
+          c.drawImage(graph,-4,0);c.clearRect(296,0,4,70)
+          c.fillStyle='#ffbc63';c.fillRect(296,70,3,-Math.min(70,p95))
+          c.fillStyle='#77eae5';c.fillRect(296,70-Math.min(69,info.calls/5),4,2)
+          graph.nextElementSibling!.textContent='p95 '+p95.toFixed(1)+' мс · вызовы '+info.calls+' · △ '+info.triangles
+        }
       }
       samples.length = 0
       sampledMs = 0
@@ -1340,4 +1530,18 @@ void boot().catch(error => {
   console.error(error)
 })
 
-if('serviceWorker' in navigator&&import.meta.env.PROD&&window.isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{});
+if(location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator&&import.meta.env.PROD&&window.isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{});
+
+if(import.meta.env.PROD&&'serviceWorker' in navigator&&location.protocol.startsWith('http')&&window.isSecureContext){
+ const checkReady=async()=>{
+   try{
+     const sw=navigator.serviceWorker.controller
+     if(!sw)return
+     const channel=new MessageChannel()
+     channel.port1.onmessage=e=>{if(e.data===20)find('ready20').textContent='Можно играть без сети · v20';channel.port1.close()}
+     sw.postMessage('offline-status',[channel.port2])
+   }catch{find('ready20').textContent='Не удалось проверить кэш'}
+ }
+ navigator.serviceWorker.addEventListener('controllerchange',checkReady)
+ void checkReady()
+}

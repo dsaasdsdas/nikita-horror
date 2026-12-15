@@ -57,6 +57,8 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
  if(forest)blocks.push(new T.Box3(new T.Vector3(-9.8,-5,1.1),new T.Vector3(-8.27,-3,4.9)))
  const houseLamp=scene.getObjectByName('house-lamp') as T.PointLight|undefined
  const tape=forest?new Audio(import.meta.env.BASE_URL+'assets/audio/tape14.mp3'):undefined
+ let letter=-1
+ const logo=scene.getObjectByName('store-sign') as T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined
  let anomaly=-1
  const odd=new T.Group()
  if(level===4){scene.add(odd);odd.visible=false}
@@ -86,6 +88,15 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
    stop,
    resume(){if(tuning&&!heard)void staticSound?.play().catch(()=>{})},
    rewind(){
+     if(logo?.material.map){
+       letter=(letter+1+Math.floor(Math.random()*5))%6
+       const c=logo.material.map.image as HTMLCanvasElement
+       const g=c.getContext('2d')!
+       g.fillStyle='#19282b';g.fillRect(10,10,492,80)
+       g.font='bold 58px sans-serif';g.textAlign='center'
+       Array.from('МАГНУЗ').forEach((ch,i)=>{g.fillStyle=i===letter?'#273539':'#ffb171';g.fillText(ch,81+i*70,71)})
+       logo.material.map.needsUpdate=true
+     }
      anomaly=(anomaly+1+Math.floor(Math.random()*(anomaly<0?3:2)))%3
      odd.visible=true
      if(!odd.children.length)for(let i=0;i<7;i++){

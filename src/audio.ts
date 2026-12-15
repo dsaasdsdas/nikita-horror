@@ -6,7 +6,7 @@ export function createAudio() {
   let context: AudioContext | undefined
   let master: GainNode | undefined
   const buses: Partial<Record<Bus, GainNode>> = {}
-  const volumes = { master: .8, music: .5, sfx: .8, ambient: .6 }
+  const volumes = { breath:1, steps:1, master: .8, music: .5, sfx: .8, ambient: .6 }
   let noise: AudioBuffer | undefined
   let ambientNodes: AudioNode[] = []
   let chase: { gain: GainNode, nodes: AudioNode[], timer: number } | undefined
@@ -56,7 +56,7 @@ export function createAudio() {
     oscillator.frequency.setValueAtTime(freq, now)
     if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + duration)
     envelope.gain.setValueAtTime(.0001, now)
-    envelope.gain.exponentialRampToValueAtTime(gain, now + .012)
+    envelope.gain.exponentialRampToValueAtTime(Math.max(.00001,gain), now + .012)
     envelope.gain.exponentialRampToValueAtTime(.0001, now + duration)
     oscillator.connect(envelope).connect(buses[bus]!)
     oscillator.start(now)
@@ -74,7 +74,7 @@ export function createAudio() {
     const envelope = ctx.createGain()
     const now = ctx.currentTime
     envelope.gain.setValueAtTime(.0001, now)
-    envelope.gain.exponentialRampToValueAtTime(gain, now + .01)
+    envelope.gain.exponentialRampToValueAtTime(Math.max(.00001,gain), now + .01)
     envelope.gain.exponentialRampToValueAtTime(.0001, now + duration)
     source.connect(filter).connect(envelope).connect(buses[bus]!)
     source.start(now)
@@ -114,9 +114,10 @@ export function createAudio() {
   }
 
   function step(surface: 'wood' | 'dirt' | 'stone' = 'dirt', crouch = false) {
-    const gain = crouch ? .08 : .16
+    if(!volumes.steps)return
+    const gain = volumes.steps*(crouch ? .08 : .16)
     burst(.07, 'lowpass', surface === 'wood' ? 900 : surface === 'stone' ? 1400 : 600, .9, gain, 'sfx')
-    if (surface === 'wood' && Math.random() < .18) tone(320 + Math.random() * 120, .09, 'triangle', .05, 'sfx', 240)
+    if (surface === 'wood' && Math.random() < .18) tone(320 + Math.random() * 120, .09, 'triangle', .05*volumes.steps, 'sfx', 240)
   }
 
   function creak() {
@@ -371,8 +372,13 @@ export function createAudio() {
   }
 
   function play(name: string, distance = 0, hunter?: 'busya' | 'asya' | 'owl') {
+    if(name==='muffled'){
+      const v=.12*volumes.steps*Math.max(0,1-distance/12)**1.4
+      if(v>.002)burst(.15,'lowpass',360,.6,v,'sfx')
+      return
+    }
     if(name==='footfall'){
-      const v=.23*Math.max(0,1-distance/12)**1.4
+      const v=.23*volumes.steps*Math.max(0,1-distance/12)**1.4
       if(v<.002)return
       if(hunter==='asya')burst(.21,'bandpass',1700,.7,v*.55,'sfx')
       else{
@@ -397,6 +403,8 @@ export function createAudio() {
         void sample.play().catch(error=>console.warn('Goat audio',error))
         break
       }
+      case 'cloth': burst(.24,'bandpass',980,.8,.084,'sfx');break
+      case 'horn': tone(73,2,'sine',.12,'ambient',68);tone(110,1.8,'sine',.06,'ambient',102);break
       case 'step': step('dirt'); break
       case 'step_wood': step('wood'); break
       case 'step_stone': step('stone'); break
@@ -456,7 +464,7 @@ export function createAudio() {
     const pitch=(inhale?930:510)+effort*160+Math.random()*65
     throat.frequency.setValueAtTime(pitch,now)
     throat.frequency.exponentialRampToValueAtTime(pitch*(inhale?1.32:.58),now+length)
-    const peak=(.09+.37*effort*effort)*(inhale?.8:1)*(energy===0?1.45:1)*Math.min(1,recovery-now)
+    const peak=volumes.breath*0.8*(.09+.37*effort*effort)*(inhale?.8:1)*(energy===0?1.45:1)*Math.min(1,recovery-now)
     level.gain.setValueAtTime(0,now)
     level.gain.linearRampToValueAtTime(peak,now+length*.29)
     level.gain.linearRampToValueAtTime(peak*.68,now+length*.58)
@@ -478,5 +486,18 @@ export function createAudio() {
     inhale=!inhale
   }
 
-  return { breathe, start: ensure, play, beep, setVolumes, ambientStart, ambientStop, startChase, stopChase, startMusic, stopMusic, level: () => level }
+  function stereo(side:number){
+    const ctx=ensure(),pan=ctx.createStereoPanner(),osc=ctx.createOscillator(),gain=ctx.createGain()
+    pan.pan.value=side;osc.frequency.value=480
+    gain.gain.value=.12;gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.4)
+    osc.connect(gain).connect(pan).connect(buses.sfx!)
+    osc.start();osc.stop(ctx.currentTime+.4)
+  }
+  function rain(wet:number,roof:number){
+    if(wet<.04)return
+    burst(.48,roof?'bandpass':'highpass',roof===1?950:roof===2?3100:2300,.55,.064*wet,'ambient')
+    if(roof===2)tone(1320+Math.random()*580,.052,'sine',.013*wet,'ambient',800)
+    if(roof===1)burst(.06,'lowpass',530,1,.08*wet,'ambient')
+  }
+  return { stereo,rain,breathe, start: ensure, play, beep, setVolumes, ambientStart, ambientStop, startChase, stopChase, startMusic, stopMusic, level: () => level }
 }

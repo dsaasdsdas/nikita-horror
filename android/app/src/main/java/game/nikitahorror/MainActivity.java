@@ -10,12 +10,18 @@ public class MainActivity extends Activity {
  private WebView game;
  @Override public void onCreate(Bundle state){
   super.onCreate(state); getWindow().addFlags(128); fullscreen();
+  WebView.setWebContentsDebuggingEnabled(false);
   game=new WebView(this); setContentView(game);
-  WebSettings s=game.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setMediaPlaybackRequiresUserGesture(false);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
+  WebSettings s=game.getSettings();s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setMediaPlaybackRequiresUserGesture(false);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
   WebViewAssetLoader files=new WebViewAssetLoader.Builder().addPathHandler("/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
   game.setWebViewClient(new WebViewClient(){
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return files.shouldInterceptRequest(r.getUrl());}
-   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;if("https".equals(r.getUrl().getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));return true;}
+   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();
+    if("https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())&&u.getPort()==-1)return false;
+    if("https://t.me/boshda".equals(u.toString())){
+     try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){android.widget.Toast.makeText(MainActivity.this,"Браузер недоступен",android.widget.Toast.LENGTH_SHORT).show();}
+    }
+    return true;}
   });
   game.setWebChromeClient(new WebChromeClient());
   game.loadUrl("https://appassets.androidplatform.net/index.html");

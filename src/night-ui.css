@@ -562,3 +562,28 @@ dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background
  .is-playing #settings button[type=submit]{position:sticky;bottom:0;z-index:1;min-height:44px}
  .is-playing #settings label{min-height:36px}
 }
+.prefs20{padding:.55rem .65rem;background:#111b1cec;border:1px solid #736140;border-radius:12px;color:#eddfbd;min-width:0}
+.prefs20 summary,#result summary{cursor:pointer;padding:.35rem 0;color:#ffdc94}
+.prefs20 label{margin:.5rem 0}
+.prefs20 input[type=file]{min-width:0;max-width:60%}
+.prefs20 output{display:block;color:#9adaba}
+#runs20{max-height:34dvh;overflow:auto;overflow-wrap:anywhere;line-height:1.35;font-size:.85rem}
+#runs20 strong{display:block;margin:.7rem 0}
+#perf20{background:#0d171a;max-width:100%}
+#settings button[type=submit]{position:sticky;bottom:0;z-index:2;background:#473720}
+.gentle.is-scare .scare,.gentle.is-hit .night-damage{animation:none;opacity:.24}
+@media (pointer:coarse){
+ .farm-touch{opacity:var(--opacity,1)}
+ .leftHand .farm-touch #stick-zone{left:auto;right:0;justify-content:flex-end}
+ .leftHand .farm-touch .farm-actions{margin-left:0;margin-right:auto}
+ .farm-touch button{touch-action:none;user-select:none;-webkit-touch-callout:none}
+}
+#direction20{position:fixed;top:24%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;background:#0b141ad4;color:#ffda90;font:600 13px system-ui;padding:.3em .8em;border-radius:20px}
+.order20{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+#settings .order20 button{touch-action:none;user-select:none;min-height:44px;font-size:.81rem;border:1px solid #977545;border-radius:22px;padding:.3rem}
+.order20 .held{background:#7c5424}
+.prefs20 small{display:block;color:#a6bcb9;line-height:1.4;margin:.4rem 0}
+.settings20{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10191a;border-bottom:1px solid #665b43;padding:6px 0}
+#settings .settings20 h2{margin:0;font-size:clamp(23px,6dvh,38px)}
+#settings .settings20 button[type=submit]{position:static;min-height:44px;border-radius:22px;padding:8px 17px}
+#settings :is(label,summary,button,input){scroll-margin-top:68px}

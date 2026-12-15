@@ -1,12 +1,12 @@
 @echo off
 setlocal
-set "ROOT=C:\Users\xvii\nikita-horror"
-set "GAME=%ROOT%\Nikita19"
-if not exist "%~dp0Nikita19\resources\app\game\index.html" goto fail
-if /I "%~dp0Nikita19"=="%GAME%" goto launch
+set "ROOT=%LOCALAPPDATA%\nikita-horror"
+set "GAME=%ROOT%\Nikita20"
+if not exist "%~dp0Nikita20\resources\app\game\index.html" goto fail
+if /I "%~dp0Nikita20"=="%GAME%" goto launch
 if not exist "%GAME%" mkdir "%GAME%"
 if not exist "%GAME%" goto fail
-robocopy "%~dp0Nikita19" "%GAME%" /E /R:1 /W:1 /NFL /NDL /NJH
+robocopy "%~dp0Nikita20" "%GAME%" /E /R:1 /W:1 /NFL /NDL /NJH
 if errorlevel 8 goto fail
 :launch
 if not exist "%GAME%\NIKITA-Admin.exe" goto fail
@@ -14,6 +14,6 @@ start "" /D "%GAME%" "%GAME%\NIKITA-Admin.exe"
 exit /b 0
 :fail
 echo Update failed. Extract the whole ZIP and close the previous game.
-echo You can also launch Nikita19\NIKITA-Admin.exe directly.
+echo You can also launch Nikita20\NIKITA-Admin.exe directly.
 pause
 exit /b 1

@@ -649,7 +649,7 @@ export function createJunction(store:boolean){
       sign(scene,x===10?'КАССА  01':'КАССА  02',x,.63,9.65,1.79)
     }
     box(0,3.13,-12.88,5.9,.84,.21,red)
-    sign(scene,'М А Г Н У З',0,3.18,-12.75,4.4,'#ffb171')
+    sign(scene,'М А Г Н У З',0,3.18,-12.75,4.4,'#ffb171').name='store-sign'
     lamp(-9,3.32,-8,0xff7055,25);lamp(9,3.34,9,0xffbf89,31)
     lamp(-3,3.35,5,0x93dfff,21)
   }else{
@@ -1018,7 +1018,7 @@ export function coast(){
 }
 
 // Кордон 17. Тропы от поляны расходятся к лагерю и пожарной вышке.
-export function forest(){
+export function forest(layoutSeed?:number){
  const map=createLocation(0x152931,39)
  const {scene,box,lamp,blockers}=map
  const bark=marineSurface(0x56372b),pine=marineSurface(0x254437),rust=marineSurface(0xa04322)
@@ -1118,7 +1118,8 @@ export function forest(){
   board(scene,z===9?'← ВЫШКА    МАШИНА →':'← СВЯЗЬ    КОРДОН ↓',1.7,1.61,z-.11,2.9,Math.PI)
  }
  const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[-8,-5],patrol:[[16,-5],[10,-9],[6,4],[0,-10],[-8,-5],[-12,7],[-4,10],[0,3],[11,7],[16,1]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
- trunks,relay:relay(scene,blockers),quest:[]}
+ trunks,relay:relay(scene,blockers,layoutSeed),quest:[],
+ secret:{point:[-12,6.6],title:'Копия чека',text:'03:01. Смена №17. Итог — ноль. С обратной стороны записано твоим почерком «Я вышел. Теперь твоя очередь».'}}
  scene.updateMatrixWorld(true)
  return {...map,layout,surfaceAt:undefined}
 }

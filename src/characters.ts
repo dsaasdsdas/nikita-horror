@@ -24,7 +24,7 @@ export function createNikita(outfit=0) {
   const group = new T.Group()
   const skin=surface(0xe4ac87), shade=surface(0xb8755b), hair=surface(0xb48548)
   const jacket=surface(0x56565d), seam=surface(0x373740), lining=surface(0xf1e8cf)
-  if(outfit)jacket.color.setHex([0,0x0878d4,0x2dabc6,0x555563,0x151d31,0x962538][outfit])
+  if(outfit)jacket.color.setHex([0,0x0878d4,0x2dabc6,0x555563,0x151d31,0x962538,0xb7dadf,0x36554a][outfit])
   const pants=surface(0x191922), shoe=surface(0x10111a), red=surface(0x902d32)
   const summer=outfit===4||outfit===5
   if(summer){
@@ -140,6 +140,24 @@ export function createNikita(outfit=0) {
       for(let i=0;i<3;i++)strip(base,summer?lining:jacket,0,-.479-.011*i,.119+.017*i,.094,.009,.014)
     }
     return base
+  }
+  if(outfit===6||outfit===7){
+    const trim=surface(outfit===6?0x204872:0xffae41)
+    const panel=surface(outfit===6?0xf8ffff:0x18272a)
+    for(const side of [-1,1]){
+      strip(torso,trim,side*.102,.235,-.178,.045,.36,.038).rotation.z=side*.19
+      strip(torso,trim,side*.119,.22,.174,.046,.33,.041).rotation.z=-side*.16
+    }
+    if(outfit===6){
+      oval(head,trim,0,.146,0,.19,.107,.18)
+      oval(head,panel,0,.244,0,.044,.052,.044)
+      for(let i=0;i<3;i++)strip(torso,panel,0,.23,.206,.014,.14,.012).rotation.z=i*Math.PI/3
+    }else{
+      strip(torso,panel,0,.192,-.212,.291,.302,.13)
+      strip(torso,trim,0,.25,-.284,.271,.039,.023)
+      strip(torso,trim,0,.21,.206,.123,.123,.012).rotation.z=.785
+      strip(torso,panel,0,.21,.219,.08,.08,.012).rotation.z=.785
+    }
   }
   if(outfit===1)strip(torso,seam,0,.224,.219,.205,.065,.016)
   const arms:[T.Mesh,T.Mesh]=[limb(-1,true),limb(1,true)]

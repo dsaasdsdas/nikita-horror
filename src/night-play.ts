@@ -103,6 +103,13 @@ export function attachNight(options: {
   finish: (win: boolean, message: string) => void
   playSound: (frequency: number, duration: number) => void
   voice?: ReturnType<typeof attachVoice>
+  nightmare:boolean
+  shift:number
+  seed:number
+  fixed:boolean
+  footCaption:(person:string,side:string)=>void
+  hints?:()=>boolean
+  lastDeath?:number
   trio?: boolean
   collect: () => void
   custom?:(kind:string)=>boolean
@@ -111,6 +118,15 @@ export function attachNight(options: {
   note?: { found: boolean; collect: () => void; open: (title: string, text: string) => void }
 }) {
   const { scene, camera, layout, level, rival, finish, playSound, feet, eye } = options
+  let state=options.seed
+  const placement=()=>((state=state*16807%2147483647)/2147483647)
+  const relative=new T.Vector3(),ear=new T.Vector3()
+  function footfallAt(p:T.Vector3,d:number,spec:HunterSpec){
+    ear.copy(p);ear.y+=.8
+    options.sfx?.(visible(ear,eye())?'footfall':'muffled',d,spec.kind)
+    relative.copy(p).sub(camera.position).applyQuaternion(camera.quaternion.clone().invert())
+    options.footCaption(spec.name,Math.abs(relative.x)>Math.abs(relative.z)?relative.x>0?'справа':'слева':relative.z>0?'сзади':'впереди')
+  }
   const group = new T.Group()
   scene.add(group)
   group.visible = false
@@ -210,7 +226,7 @@ export function attachNight(options: {
   const still=level===1?dairy(scene):undefined
   let bottle=false,drinkAt=-Infinity,milk=0,milkTime=0
   const cows=[[-4.2,-5.85],[4.87,-10.12],[9.22,-10]].map(([x,z])=>new T.Vector3(x,1.15,z))
-  const code=3+Math.floor(Math.random()*3)
+  const code=3+options.seed%3
   const breaker=new T.Vector3(-8,1.42,3.83),receiver=new T.Vector3(-12.13,1.12,12.5)
   let powered=false,learned=false,rings=0,lastRing=0,insideWC=false,onRoof=false,lossTime=0
   let rareAt=level===2&&Math.random()<.2?performance.now()+40000+Math.random()*240000:Infinity
@@ -263,9 +279,9 @@ export function attachNight(options: {
   let removed=false
   const kit=level===1?equipment(scene,options.blockers,level):undefined
   let goatLine=0,ratReady=0,memoryUntil=0,releaseAt=0,ropeTied=false,goatReady=0,coinCount=0
-  let nextPatrol=0
+  let nextPatrol=0,quietUntil=0,stillTime=0,nextMutter=0
   let nextHint=Infinity
-  function progress(){nextHint=performance.now()+90000}
+  function progress(){nextHint=performance.now()+(options.nightmare?195000:90000)}
   let ammoInBox=level===2?1:Math.random()<.9?1:2
   const ammoName=(qty:number)=>qty===1?'Дротик':'Дротики'
   if(level!==1) workshop.visible=false
@@ -381,7 +397,7 @@ export function attachNight(options: {
   const scans=[[1,-9,-2.22],[4,3.3,4.38],[6,11,6.18]]
   const ticket=[1,4,6]
   if(level===4)for(let i=2;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1))
+    const j=Math.floor(placement()*(i+1))
     ;[ticket[i],ticket[j]]=[ticket[j],ticket[i]]
   }
   let stamps=0
@@ -391,7 +407,7 @@ export function attachNight(options: {
     stamps=0
     options.placePlayer(0,10,0,0)
     options.sfx?.('receipt')
-    notify('03:00 · Снова у входа. Пробей чек по рядам '+receipt())
+    notify((options.lastDeath?'Прошлая смерть · '+new Date(options.lastDeath).toLocaleTimeString('ru-RU'):'03:00')+' · Пробей чек по рядам '+receipt())
   }
   let keyObject: T.Group | undefined
   let noteObject: T.Group | undefined
@@ -638,13 +654,12 @@ export function attachNight(options: {
     if (!hunterStart) throw new Error('На карте нет доступной точки старта Hunter.')
     actor.position.copy(hunterStart)
     for (let i = 0; level!==3 && i <= parts.length; i++) {
-      const j = i + Math.floor(Math.random() * (available.length - i))
+      const j = i + Math.floor(placement() * (available.length - i))
       if(i===parts.length){
-        const id='lastDart'+level
-        const prior=sessionStorage.getItem(id)
+        const prior=options.fixed?null:sessionStorage.getItem('lastDart'+level)
         const ok=available.slice(i).filter(v=>v.x+','+v.z!==prior&&loot.every(o=>horizontal(v,o.object.position)>.7))
-        const v=ok[Math.floor(Math.random()*ok.length)]??available[j]
-        available[j]=v;sessionStorage.setItem(id,v.x+','+v.z)
+        const v=ok[Math.floor(placement()*ok.length)]??available[j]
+        available[j]=v;if(!options.fixed)sessionStorage.setItem('lastDart'+level,v.x+','+v.z)
       }
       const chosen = available[j]
       available[j] = available[i]
@@ -682,7 +697,12 @@ export function attachNight(options: {
         if(q&&Math.abs(q.y-p.y)<.45&&horizontal(q,p)<2.2&&horizontal(q,p)>.34&&
           !reserved.some(v=>horizontal(q,v)<.75))picks.push(q)
       }
-      const chosen=picks[Math.floor(Math.random()*picks.length)]??p
+      if(options.nightmare&&picks.length){
+        const origin=position(layout.start)
+        picks.sort((a,b)=>horizontal(b,origin)-horizontal(a,origin))
+        picks.length=Math.ceil(picks.length/4)
+      }
+      const chosen=picks[Math.floor(placement()*picks.length)]??p
       reserved.push(chosen);return chosen
     }
     for (const def of layout.extras ?? []) {
@@ -728,7 +748,7 @@ export function attachNight(options: {
       questItems.push({ def, object, taken: false })
     }
     if (layout.keySpots?.length) {
-      const spot = layout.keySpots[Math.floor(Math.random() * layout.keySpots.length)]
+      const spot = layout.keySpots[Math.floor(placement() * layout.keySpots.length)]
       const object = new T.Group()
       object.position.copy(vary(position(spot)))
       mesh(object, new T.TorusGeometry(.075, .02, 6, 14), amber, 0, .09, 0)
@@ -738,9 +758,10 @@ export function attachNight(options: {
       place(object, 'Ключ', .23, true)
       keyObject = object
     }
-    if (layout.secret && options.note && !options.note.found) {
+    const notePoint=layout.secret?vary(position(layout.secret.point)):null
+    if (notePoint && options.note && !options.note.found) {
       const object = new T.Group()
-      object.position.copy(vary(position(layout.secret.point)))
+      object.position.copy(notePoint)
       mesh(object, new T.BoxGeometry(.24, .012, .32), paper, 0, 0, 0)
       for (const line of [-.09, -.02, .05]) {
         mesh(object, new T.BoxGeometry(.16, .004, .012), amber, 0, .008, line)
@@ -1260,10 +1281,10 @@ export function attachNight(options: {
       const next=a.route[0]
       if(next){
         const diff=next.clone().sub(at),len=diff.length()
-        const amount=Math.min(len,dt*(pursuing?a.spec.run:a.spec.walk))
+        const amount=Math.min(len,dt*pressure*(pursuing?a.spec.run:a.spec.walk))
         if(len>.001){at.addScaledVector(diff,amount/len);model.rotation.y=Math.atan2(diff.x,diff.z)}
         if(len<=amount)a.route.shift()
-        if(d<12&&Math.floor(a.travel/.82)!==Math.floor((a.travel+amount)/.82))options.sfx?.('footfall',d,a.spec.kind)
+        if(d<12&&Math.floor(a.travel/.82)!==Math.floor((a.travel+amount)/.82))footfallAt(a.rig.group.position,d,a.spec)
         a.travel+=amount
       }
       a.rig.pose(now*.001,a.travel,!!next,sees,now<a.until)
@@ -1274,6 +1295,7 @@ export function attachNight(options: {
     }
   }
 
+  const pressure=1+Math.min(.13,options.shift*.017)
   function updateHunter(dt: number, now: number) {
     if (brain === 'stunned') {
       actor.rotation.z = .14
@@ -1458,11 +1480,11 @@ export function attachNight(options: {
       if (left < .001) route.shift()
       else {
         const pace = brain === 'chase' ? (level===2&&rival.kind==='asya'?3.32:rival.run) : rival.walk
-        const amount = Math.min(left, pace * dt)
+        const amount = Math.min(left, pace * pressure * dt)
         actor.position.addScaledVector(delta, amount / left)
         actor.rotation.y = Math.atan2(delta.x, delta.z)
         if(amount>=left)route.shift()
-        if(distance<12&&Math.floor(travel/.82)!==Math.floor((travel+amount)/.82))options.sfx?.('footfall',distance,rival.kind)
+        if(distance<12&&Math.floor(travel/.82)!==Math.floor((travel+amount)/.82))footfallAt(actor.position,distance,rival)
         travel += amount
       }
     }
@@ -1484,7 +1506,7 @@ export function attachNight(options: {
     if (phase !== 'preparing') return
     progress()
     phase = 'playing'
-    deadline = level===3?Infinity:now + 600000
+    deadline = level===3?Infinity:now + Math.max(180000,600000-options.shift*35000)
     actor.visible = !removed
     patrol = waypoint()
     lastKnown.copy(position(layout.patrol[patrol]))
@@ -1505,6 +1527,7 @@ export function attachNight(options: {
     const clock=performance.now()
     dealer?.tick(clock*.001,feet())
     if((phase==='playing'||phase==='preparing')&&layout.relay&&!ending){
+      options.scene.userData.answered=layout.relay.stage()>=7
       layout.relay.tick(visualDt,feet(),()=>end(true,'Вы вышли за кордон.'))
       if(phase!=='playing'&&phase!=='preparing')return
     }
@@ -1565,7 +1588,7 @@ export function attachNight(options: {
       if(now-lossTime>4200)end(false,lossReason)
       return
     }
-    if(!rescue&&phase==='playing'&&now>=nextHint&&now>feedbackUntil&&!hiddenAt&&brain!=='chase'){
+    if(options.hints?.()!==false&&!rescue&&phase==='playing'&&now>=nextHint&&now>feedbackUntil&&!hiddenAt&&brain!=='chase'){
       const q=layout.quest?.[questIndex]
       const scan=level===4&&questIndex===1?scans.find(s=>s[0]===ticket[stamps]):undefined
       const point=layout.relay?.goal()
@@ -1626,22 +1649,32 @@ export function attachNight(options: {
         nextListen=now+1800
         noise(target,9,now)
       }
-      playSound(speed > 3.2 ? 70 : 95, .055)
+      options.sfx?.(level===4?'step_stone':level===2&&Math.abs(target.x)<2&&target.z< -8?'step_wood':'step')
     }
     if(feet().y< -2&&chaseActive){
       chaseActive=false;brain='patrol';route=[];nextRoute=0
       options.sfx?.('chase_stop')
     }
     if (phase === 'playing'&&!removed&&feet().y>=-2){
+      if(level===1){
+        scene.userData.hunter=actor.position
+        scene.userData.engine=tractorStage===3&&warmUntil>now
+      }
+      stillTime=speed<.05?stillTime+dt:0
+      if(stillTime>6&&now>nextMutter&&brain==='search'&&!hiddenAt&&!safe()&&horizontal(feet(),actor.position)<6&&!visible(sight.copy(actor.position).setY(1.3),eye())){
+        nextMutter=now+45000
+        options.voice?.say('check')
+      }
       updateHunter(dt,now)
       if(!ending)updatePack(dt,now)
       const chasing=brain==='chase'||pack.some(a=>a.chasing)
       if(chasing!==chaseActive){
+        if(!chasing)quietUntil=now+5500
         chaseActive=chasing
         options.sfx?.(chasing?'chase_start':'chase_stop')
       }
     }
-    if (phase === 'playing' &&!removed&&feet().y>=-2&& now >= nextAmbient) {
+    if (phase === 'playing' &&!removed&&feet().y>=-2&& now >= nextAmbient&&now>=quietUntil&&!chaseActive) {
       ambientEvent(now)
       nextAmbient = now + 22000 + Math.random() * 22000
     }
@@ -1756,6 +1789,7 @@ export function attachNight(options: {
       protectedUntil=shift(protectedUntil)
       nextAttack=shift(nextAttack)
       nextHint=shift(nextHint)
+      quietUntil=shift(quietUntil);nextMutter=shift(nextMutter)
       nextAmbient=shift(nextAmbient)
       nextRoute=shift(nextRoute)
       nextPatrol=shift(nextPatrol)

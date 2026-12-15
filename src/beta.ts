@@ -5,7 +5,7 @@ export type Wallet={fat:number,free:number,skin:number,owned:number,worn:number,
 export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=>void){
  const d=document.createElement('dialog')
  d.className='boutique';document.body.append(d)
- const names=['Полярная ночь','Лагуна','Графит','Июль','Закат'],cost=[2,1,1,1,2]
+ const names=['Полярная ночь','Лагуна','Графит','Июль','Закат','Иней','Проводник'],cost=[2,1,1,1,2]
  const roster=['Буся · Спасатель','Ася · Прилив','Пердосрюк · Затмение']
  let timer=0,mode=false
  const pictures=new Map<number,string>()
@@ -27,7 +27,7 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
  }
  function draw(){
   const free=w.free>Date.now()
-  d.innerHTML='<header>NIKITA　 /　 СЕЗОН 16 <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Никита')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
+  d.innerHTML='<header>NIKITA　 /　 СЕЗОН 20 <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Никита')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
   const tab=document.createElement('button')
   tab.textContent=mode?'К Никите':'К искателям'
   tab.onclick=()=>{mode=!mode;draw()}
@@ -37,11 +37,13 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
    const bit=1<<i
    const own=mode?i===2||progress()>i||!!(w.seen&bit):!!(w.owned&bit)
    const button=document.createElement('button')
+   const trophy=!mode&&i>4&&!own
+   button.disabled=trophy
    const price=mode?2:cost[i]
    const wearing=mode?!!(w.worn&bit):w.skin===i+1
    button.classList.toggle('wearing',wearing)
    button.setAttribute('aria-pressed',String(wearing))
-   button.innerHTML='<img src="'+picture(i)+'" alt=""><em>'+(mode?roster[i]:names[i])+'</em><span>'+(own?wearing?'✓ Снять':'Надеть':free?'Бесплатно':'Купить · '+price+' ЖТ')+'</span>'
+   button.innerHTML='<img src="'+picture(i)+'" alt=""><em>'+(mode?roster[i]:names[i])+'</em><span>'+(trophy?(i===5?'Побег без урона':'Два разных побега'):own?wearing?'✓ Снять':'Надеть':free?'Бесплатно':'Купить · '+price+' ЖТ')+'</span>'
    button.onclick=()=>{
     if(!own){
      if(free&&w.free<=Date.now()){draw();return}
