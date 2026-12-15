@@ -1560,7 +1560,7 @@ if(import.meta.env.PROD&&'serviceWorker' in navigator&&location.protocol.startsW
      const sw=navigator.serviceWorker.controller
      if(!sw)return
      const channel=new MessageChannel()
-     channel.port1.onmessage=e=>{if(e.data===20)find('ready20').textContent='Можно играть без сети · v20';channel.port1.close()}
+     channel.port1.onmessage=e=>{if(e.data===21)find('ready20').textContent='Можно играть без сети · v21';channel.port1.close()}
      sw.postMessage('offline-status',[channel.port2])
    }catch{find('ready20').textContent='Не удалось проверить кэш'}
  }
