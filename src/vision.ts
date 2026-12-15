@@ -6,6 +6,9 @@ export const hunters = [
   {kind:'owl',walk:1.22,run:3.62,cone:widen(.1),name:'Пердосрюк',nick:'Лесной волк',color:0x34304a,height:2.08,sight:17},
 ] as const
 
-export function inView(spec:typeof hunters[number],distance:number,forward:number,chasing=false){
+// Только для кордона. В магазине сохраняются параметры обычной петли.
+export const forestWolf={...hunters[2],sight:24,cone:Math.cos(110*Math.PI/180),walk:1.55} as const
+export type HunterSpec=typeof hunters[number]|typeof forestWolf
+export function inView(spec:HunterSpec,distance:number,forward:number,chasing=false){
   return distance<=spec.sight && (forward>distance*spec.cone || chasing&&distance<2.1)
 }

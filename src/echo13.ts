@@ -1,3 +1,4 @@
+import {outdoors} from './outdoors'
 import {board,archiveProps} from './forest14'
 import * as T from 'three'
 import {sign} from './cycle'
@@ -12,20 +13,7 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
    if(solid)blocks.push(new T.Box3().setFromObject(o))
    return o
  }
- let rain:T.Points|undefined
- if(level===1||level===3){
-   const variant=Math.floor(Math.random()*3)
-   scene.name=['Ясно','Туман','Морось'][variant]
-   if(scene.fog instanceof T.Fog){
-     scene.fog.near=[12,1,5][variant]
-     if(variant===1)scene.fog.color.setHex(0x48585a)
-   }
-   if(variant===2){
-     const drops=Array.from({length:1050},()=>new T.Vector3(Math.random()*48-24,Math.random()*18-8,Math.random()*32-16))
-     rain=new T.Points(new T.BufferGeometry().setFromPoints(drops),new T.PointsMaterial({color:0xb5c6ce,size:.038,transparent:true,opacity:.54,depthWrite:false}))
-     scene.add(rain)
-   }
- }
+ const weather=level<4?outdoors(level,scene,matchMedia('(pointer:coarse)').matches):undefined
  const forest=level===3
  let tuning=false,heard=false,broken=0
  const staticSound=forest?new Audio(import.meta.env.BASE_URL+'assets/audio/static13.mp3'):undefined
@@ -107,8 +95,10 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
      if(scene.fog instanceof T.Fog)scene.fog.color.setHex([0x671a17,0x184856,0x201833][anomaly])
      last=record;record=[];replay=0;tick=0;view=0},
    action(p:T.Vector3,aim:(point:T.Vector3,d:number,r:number)=>boolean,move:(x:number,z:number,y:number,a:number)=>void,say:(s:string)=>void){
+     const lamp=weather?.action(aim,say)
+     if(lamp)return lamp
      if(level===2&&aim(new T.Vector3(-10.8,1,14.02),2.3,.42))return {label:'Журнал жильца',act(){
-       say('12 мая. Ася ходила под окнами до рассвета. За зелёную черту не ступила. Свет мигал, но я остался жив.')
+       say('12 мая. Ася ходила под окнами до рассвета. Ушёл к лодочной. Под балкой навеса есть лаз. Пригнись, иначе застрянешь.')
      }}
      if(forest){
        if(p.y< -2){
@@ -147,7 +137,7 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
        if(anomaly===2)item.position.set(i-3,3.38-.12*Math.sin(a),6)
        item.rotation.set(anomaly===2?Math.PI:a,.42*i,t*.55)
      })
-     if(rain){rain.position.y=8-(performance.now()*.006)%8;rain.visible=p.y>=0}
+     weather?.tick(dt,p)
      if(forest){
        if(broken<2&&p.y>=0&&Math.hypot(p.x+(broken?5:2),p.z-(broken?6:7))<1.6){broken++;sound('twig')}
        if(tuning&&staticSound){

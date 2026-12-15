@@ -371,6 +371,17 @@ export function createAudio() {
   }
 
   function play(name: string, distance = 0, hunter?: 'busya' | 'asya' | 'owl') {
+    if(name==='footfall'){
+      const v=.23*Math.max(0,1-distance/12)**1.4
+      if(v<.002)return
+      if(hunter==='asya')burst(.21,'bandpass',1700,.7,v*.55,'sfx')
+      else{
+        tone(hunter==='busya'?104:135,.1,'sine',v*.68,'sfx',53)
+        burst(.108,'lowpass',550,.71,v,'sfx')
+        if(hunter==='owl')burst(.047,'highpass',3300,.51,v*.29,'sfx')
+      }
+      return
+    }
     if(hunter==='owl'){
       tone(name==='stunned'?470:328,.42,'sine',.17,'sfx',180)
       window.setTimeout(()=>tone(221,.48,'sine',.1,'sfx',169),240)
@@ -437,18 +448,30 @@ export function createAudio() {
     if(now>=recovery){inhale=true;return}
     if(now<nextBreath&&!(energy===0&&running))return
     const effort=1-energy/100
-    const length=(inhale?.48:.64)-effort*.23
+    const length=((inhale?.48:.64)-effort*.23)*(.94+Math.random()*.12)
     const air=ctx.createBufferSource(), throat=ctx.createBiquadFilter(), level=ctx.createGain()
     air.buffer=noise!
     throat.type='bandpass'
     throat.Q.value=.82
-    const pitch=(inhale?980:570)+effort*160
+    const pitch=(inhale?930:510)+effort*160+Math.random()*65
     throat.frequency.setValueAtTime(pitch,now)
     throat.frequency.exponentialRampToValueAtTime(pitch*(inhale?1.32:.58),now+length)
     const peak=(.09+.37*effort*effort)*(inhale?.8:1)*(energy===0?1.45:1)*Math.min(1,recovery-now)
     level.gain.setValueAtTime(0,now)
     level.gain.linearRampToValueAtTime(peak,now+length*.29)
+    level.gain.linearRampToValueAtTime(peak*.68,now+length*.58)
     level.gain.linearRampToValueAtTime(0,now+length)
+    if(!inhale&&effort>.32){
+      const voice=ctx.createOscillator(),fold=ctx.createGain()
+      voice.type='triangle'
+      voice.frequency.setValueAtTime(102+effort*34+Math.random()*8,now)
+      voice.frequency.exponentialRampToValueAtTime(77+effort*14,now+length)
+      fold.gain.setValueAtTime(0,now)
+      fold.gain.linearRampToValueAtTime(.034*effort,now+length*.2)
+      fold.gain.linearRampToValueAtTime(0,now+length*.88)
+      voice.connect(fold).connect(level)
+      voice.start(now);voice.stop(now+length)
+    }
     air.connect(throat).connect(level).connect(buses.sfx!)
     air.start(now,Math.random(),length)
     nextBreath=now+length+(inhale?.045:.28-.18*effort)

@@ -1,4 +1,5 @@
-import {hunters,inView} from './vision'
+import {trader} from './coast-trader'
+import {hunters,inView,type HunterSpec} from './vision'
 export {hunters}
 import {passage,shafts} from './terrain'
 import {dairy} from './beta'
@@ -36,6 +37,7 @@ export type NightLayout = {
   tide?:(seconds:number,method:string,elapsed:number,depart:number)=>void
   bounds: Bounds
   start: Point
+  trunks?:T.Box3[]
   hunter: Point
   patrol: readonly Point[]
   supplies: readonly Point[]
@@ -90,7 +92,7 @@ export function attachNight(options: {
   occluders: T.Mesh[]
   layout: NightLayout
   level: number
-  rival: typeof hunters[number]
+  rival: HunterSpec
   surfaceAt?: WalkSurface
   feet: () => T.Vector3
   eye: () => T.Vector3
@@ -241,6 +243,7 @@ export function attachNight(options: {
     }
     notify('Направь взгляд на свободный участок.')
   }
+  const dealer=level===2?trader(scene):undefined
   let sheltered=false
   let tractorStage=0,warmUntil=0
   const ignition=new T.Group()
@@ -257,7 +260,7 @@ export function attachNight(options: {
     tooth.position.set(.05,-.2,0);ignition.add(tooth)
     ignition.position.set(-14.86,1.34,11.06);scene.add(ignition)
   }
-  let removed=level===3
+  let removed=false
   const kit=level===1?equipment(scene,options.blockers,level):undefined
   let goatLine=0,ratReady=0,memoryUntil=0,releaseAt=0,ropeTied=false,goatReady=0,coinCount=0
   let nextPatrol=0
@@ -317,6 +320,8 @@ export function attachNight(options: {
   let protectedUntil = 0
   let interestUntil = 0
   let nextRoute = 0
+  let nextListen=0
+  const trailDirection=new T.Vector3()
   let nextStep = 0
   let nextAttack = 0
   let patrol = 0
@@ -473,12 +478,17 @@ export function attachNight(options: {
     silhouetteUntil = now + 1600
   }
 
+  const treeHit=new T.Vector3()
   function visible(from: T.Vector3, to: T.Vector3) {
     direction.subVectors(to, from)
     const range = direction.length()
     if (range < .1) return true
     ray.set(from, direction.multiplyScalar(1 / range))
     ray.far = range - .08
+    if(layout.trunks)for(const trunk of layout.trunks){
+      const hit=ray.ray.intersectBox(trunk,treeHit)
+      if(hit&&hit.distanceToSquared(from)<ray.far*ray.far)return false
+    }
     return ray.intersectObjects(options.occluders, false).length === 0
   }
 
@@ -539,12 +549,13 @@ export function attachNight(options: {
     finish(won, message)
   }
 
-  function triggerScare(captor:typeof hunters[number]=rival,model=actor,reason='') {
+  function triggerScare(captor:HunterSpec=rival,model=actor,reason='') {
     if(ending)return
     ending=true;lossTime=performance.now();lossReason=reason||'Никита пойман. Искатель — '+captor.name+'.'
     model.visible=true
     clearAmbient();options.freeze(true);options.sfx?.('chase_stop')
-    if(!options.custom?.('loss')){playSound(92,1.2);playSound(47,2.2);options.sfx?.('stinger')}
+    if(!reason&&captor.kind==='busya')options.voice?.say('win',captor.name)
+    else if(!options.custom?.('loss')){playSound(92,1.2);playSound(47,2.2);options.sfx?.('stinger')}
   }
 
   function addFuel(object: T.Group) {
@@ -742,7 +753,7 @@ export function attachNight(options: {
     group.visible = true
     deadline = performance.now() + (level===1?29200:20000)
     phase = 'preparing'
-    if(level===3)beginHunt(performance.now())
+
   }
 
   function hide(spot: HidingSpot) {
@@ -809,6 +820,10 @@ export function attachNight(options: {
 
   function action(): Action | undefined {
     if (depart||ending || (phase !== 'preparing' && phase !== 'playing')) return
+    if(dealer&&safe()){
+      const conversation=dealer.action(lookingAt,line=>{notify(line);feedbackUntil=performance.now()+Math.max(3000,line.length*64)})
+      if(conversation)return conversation
+    }
     if(!hiddenAt){const extra=options.kit13.action(feet(),lookingAt,options.placePlayer,notify);if(extra)return extra}
     if(layout.relay){
       const task=layout.relay.action(lookingAt,feet(),notify,id=>{
@@ -1248,6 +1263,7 @@ export function attachNight(options: {
         const amount=Math.min(len,dt*(pursuing?a.spec.run:a.spec.walk))
         if(len>.001){at.addScaledVector(diff,amount/len);model.rotation.y=Math.atan2(diff.x,diff.z)}
         if(len<=amount)a.route.shift()
+        if(d<12&&Math.floor(a.travel/.82)!==Math.floor((a.travel+amount)/.82))options.sfx?.('footfall',d,a.spec.kind)
         a.travel+=amount
       }
       a.rig.pose(now*.001,a.travel,!!next,sees,now<a.until)
@@ -1294,6 +1310,10 @@ export function attachNight(options: {
       }
 
       if(brain==='chase'&&now>nextCall){options.voice?.say('chase');nextCall=now+6500}
+      if(level===3){
+        if(brain!=='chase')trailDirection.setScalar(0)
+        else if(horizontal(target,lastKnown)>.015)trailDirection.subVectors(target,lastKnown).setY(0).normalize()
+      }
       brain = 'chase'
       lastKnown.copy(target)
       interestUntil = now + (rival.kind==='owl'?9800:rival.kind==='asya'?5700:7500)
@@ -1301,6 +1321,11 @@ export function attachNight(options: {
       if(pen?.inside(lastKnown)){
         lastKnown.set(4,0,11.6)
         interestUntil=now+6500
+      }
+      // Follow the last observed heading, never the hidden player's live position.
+      if(level===3&&!hiddenAt&&trailDirection.lengthSq()>.5){
+        const ahead=nav.snap(lastKnown.clone().addScaledVector(trailDirection,2.4))
+        if(ahead&&nav.clear(lastKnown,ahead))lastKnown.copy(ahead)
       }
       brain = 'lost'
       options.voice?.say('lost')
@@ -1339,7 +1364,7 @@ export function attachNight(options: {
       interestUntil = now + 4200
       route = []
       options.sfx?.('search')
-      options.voice?.say('search')
+      options.voice?.say(hideWitnessed?'check':'search')
     }
     if (brain === 'search' && now >= nextRoute && horizontal(actor.position, lastKnown) < 1.4) {
       // Fan out around the last known position instead of standing still.
@@ -1437,6 +1462,7 @@ export function attachNight(options: {
         actor.position.addScaledVector(delta, amount / left)
         actor.rotation.y = Math.atan2(delta.x, delta.z)
         if(amount>=left)route.shift()
+        if(distance<12&&Math.floor(travel/.82)!==Math.floor((travel+amount)/.82))options.sfx?.('footfall',distance,rival.kind)
         travel += amount
       }
     }
@@ -1477,9 +1503,10 @@ export function attachNight(options: {
 
   function update(dt: number,visualDt=dt) {
     const clock=performance.now()
-    if(phase==='playing'&&layout.relay){
+    dealer?.tick(clock*.001,feet())
+    if((phase==='playing'||phase==='preparing')&&layout.relay&&!ending){
       layout.relay.tick(visualDt,feet(),()=>end(true,'Вы вышли за кордон.'))
-      if(phase!=='playing')return
+      if(phase!=='playing'&&phase!=='preparing')return
     }
     if(beats&&clock>=footfall&&phase==='playing'){
       options.sfx?.('distant_step');footfall=clock+340;beats--
@@ -1504,7 +1531,7 @@ export function attachNight(options: {
       if(away>=7&&phase==='playing')end(true,rescue==='rope'?'Лоцман услышал колокол и вывез Никиту за мыс.':'По свету маяка катер нашёл причал. Никита покинул берег.')
       return
     }
-    if(!ending&&clock>rareAt&&phase==='playing'&&!removed){rareAt=Infinity;options.custom?.('asya')}
+    if(level!==3&&!ending&&clock>rareAt&&phase==='playing'&&!removed){rareAt=Infinity;options.custom?.('asya')}
     if(level===1){
       const p=feet(),wc=Math.abs(p.x+19)<.86&&Math.abs(p.z+4)<.91
       if(wc&&!insideWC){notify('Ебать тут запах, фуу!');feedbackUntil=clock+3900}
@@ -1546,7 +1573,7 @@ export function attachNight(options: {
         q?(has('quest_'+q.id)?position(q.device):layout.tide&&!powered?breaker:questItems[questIndex]?.object.position):
         slots.some(id=>id&&isPart(id))?rack:loot.find(i=>i.index<parts.length&&i.object.visible)?.object.position??rack
       if(target)highlight(target)
-      const message='Ищи золотое кольцо.'
+      const message=layout.relay?.hint(feet())||q?.hint||'Ищи золотое кольцо.'
       notify(message,now);feedbackUntil=now+5300;progress()
     }
     if (phase === 'preparing') {
@@ -1595,6 +1622,10 @@ export function attachNight(options: {
     if (speed > .5 && now >= nextStep) {
       nextStep = now + (speed > 3.2 ? 260 : 425)
 
+      if(level===3&&speed>3.2&&speed<10&&now>=nextListen&&!hiddenAt&&brain!=='chase'){
+        nextListen=now+1800
+        noise(target,9,now)
+      }
       playSound(speed > 3.2 ? 70 : 95, .055)
     }
     if(feet().y< -2&&chaseActive){
@@ -1760,7 +1791,7 @@ export function attachNight(options: {
     ...(import.meta.env.VITE_ADMIN==='1'?{admin(cmd:string){
       if(cmd==='time'&&phase==='playing')deadline+=60000
       if(cmd==='remove'||cmd==='restore'){
-        removed=level===3||cmd==='remove'
+        removed=cmd==='remove'
         actor.visible=!removed&&phase==='playing'
         for(const a of pack){a.rig.group.visible=actor.visible;a.chasing=false}
         brain='patrol';route=[];nextRoute=0;chaseActive=false;options.sfx?.('chase_stop')

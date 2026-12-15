@@ -938,6 +938,13 @@ export function coast(){
  lamp(-10,2.45,12,0xffbb79,13)
  scene.children.filter(o=>o instanceof T.PointLight).at(-1)!.name='house-lamp'
  // A windbreak for drying nets beside the slipway. Open towards the sea.
+ // Clear height 1.17 m. Both entry and exit require crouching.
+ box(4,1.68,12.06,3.04,1.02,.18,wood,true)
+ for(const s of [-1,1])box(4+s*1.04,.59,12.06,.96,1.18,.18,wood,true)
+ for(let i=0;i<5;i++)box(4,1.23+i*.204,11.948,3.19,.042,.054,tar)
+ box(4,.46,13.47,2.9,.92,.16,wood,true)
+ box(4,.9,13.47,2.9,.08,.51,wood,true)
+ for(const x of [3,3.18,4.87])box(x,1.05,13.45,.12,.22,.12,marine)
  const straw=new T.MeshLambertMaterial({color:0x927241})
  box(4,1.04,14.4,3.2,2.08,.14,wood,true)
  for(const x of [2.46,5.54]){
@@ -974,12 +981,6 @@ export function coast(){
  for(const x of [-2.4,-1.3,1.3,2.4])shape(new T.TorusGeometry(.28,.11,8,14),tar,x,.37,1.21,ship)
  sign(ship,'БЕРЕГОВАЯ СЛУЖБА',.3,.92,1.01,2.54)
  shape(new T.SphereGeometry(1.47,20,12),new T.MeshBasicMaterial({color:0xffe6c6,fog:false}),6,9,-19)
- const mist=Math.random()
- scene.name=mist<.35?'Дождь':mist<.7?'Мгла':'Ясно'
- const rain=new T.InstancedMesh(new T.PlaneGeometry(.013,.26).rotateZ(-.14),new T.MeshBasicMaterial({color:0xa8c6da,transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,opacity:.36}),950)
- for(let i=0;i<rain.count;i++)rain.setMatrixAt(i,new T.Matrix4().makeRotationY(i*2.4).setPosition(Math.random()*38-19,Math.random()*18-8,Math.random()*30-14))
- rain.visible=mist<.35;scene.add(rain)
- if(scene.fog instanceof T.Fog)scene.fog.near=mist<.35?3:mist<.7?8:13
  const layout:NightLayout={
   bounds:{minX:-23.75,maxX:23.75,minZ:-15.75,maxZ:15.75},start:[0,12],hunter:[14,-6],
   patrol:[[14,-6],[10,1],[13,11],[0,13],[-10,7.8],[-10,1],[-9,-7],[0,-7]],
@@ -1004,7 +1005,7 @@ export function coast(){
    ripple.needsUpdate=true
    pos.needsUpdate=true
 
-   sea.map!.offset.x=t*.026;rain.position.y=7-(t*8)%8
+   sea.map!.offset.x=t*.026
    ship.visible=!!method
    ship.position.set((method==='rope'?1:-1)*17*(1-T.MathUtils.smoothstep(elapsed,0,6))+depart*1.4,-.23+.065*Math.sin(t*2),-16.04-depart*.54)
    ship.rotation.y=depart>0?.36*T.MathUtils.smoothstep(depart,0,1.7):0
@@ -1032,12 +1033,16 @@ export function forest(){
  let seed=171
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const trees:number[][]=[]
+ const trunks:T.Box3[]=[]
  for(let i=-14;i<=14;i++)for(let j=-13;j<=13;j++){
   const x=i*3+rand()*1.8,z=j*3+rand()*1.8
   if(Math.abs(x)<24&&Math.abs(z)<17&&(Math.abs(x)<3||Math.abs(z-4)<2.7||Math.abs(x-13)<5&&z> -13||Math.abs(x+12)<6&&z>0))continue
   if(x> -9&&x< -3&&z> -3&&z<3||x>2&&x<5&&z>7&&z<11)continue
   trees.push([x,z,.7+rand()*.78])
-  if(Math.abs(x)<23&&Math.abs(z)<16)blockers.push(new T.Box3(new T.Vector3(x-.24,0,z-.24),new T.Vector3(x+.24,5,z+.24)))
+  if(Math.abs(x)<23&&Math.abs(z)<16){
+    const trunk=new T.Box3(new T.Vector3(x-.24,0,z-.24),new T.Vector3(x+.24,5,z+.24))
+    blockers.push(trunk);trunks.push(trunk)
+  }
  }
  for(let k=0;k<4;k++){
   const g=k?new T.ConeGeometry(2.2-k*.35,3.8,7):new T.CylinderGeometry(.13,.21,4,6)
@@ -1049,6 +1054,22 @@ export function forest(){
   })
   scene.add(batch)
  }
+ // Lower whorls have broken tips and patches of lichen.
+ const understory=trees.filter(([x,z])=>Math.abs(x)<27&&Math.abs(z)<20)
+ const limbs=new T.InstancedMesh(new T.ConeGeometry(1,1,5),pine,understory.length*7)
+ const branch=new T.Object3D()
+ let count=0
+ for(const [x,z,r] of understory)for(let i=0;i<7;i++){
+   const a=i*2.39+x,h=2.5+.48*i
+   const reach=(1.03+rand()*.45-i*.067)*r
+   branch.position.set(x+Math.cos(a)*reach*.62,h*r,z+Math.sin(a)*reach*.62)
+   branch.scale.set(.36*r,reach*1.48,.44*r)
+   branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(Math.cos(a),-.44,Math.sin(a)).normalize())
+   branch.updateMatrix()
+   limbs.setMatrixAt(count,branch.matrix)
+   limbs.setColorAt(count++,new T.Color().setScalar(.56+rand()*.74))
+ }
+ limbs.userData.trees=true;scene.add(limbs)
  // Лагерь
  for(const x of [-15,-10]){
   for(const s of [-1,1])box(x+s*.84,1,1,2.72,.12,3.4,sand).rotation.z=-s*.85
@@ -1096,8 +1117,8 @@ export function forest(){
   board(scene,label,1.7,1.61,z+.11,2.9)
   board(scene,z===9?'← ВЫШКА    МАШИНА →':'← СВЯЗЬ    КОРДОН ↓',1.7,1.61,z-.11,2.9,Math.PI)
  }
- const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[0,0],patrol:[[0,0],[0,6]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
- relay:relay(scene,blockers),quest:[]}
+ const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[-8,-5],patrol:[[16,-5],[10,-9],[6,4],[0,-10],[-8,-5],[-12,7],[-4,10],[0,3],[11,7],[16,1]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
+ trunks,relay:relay(scene,blockers),quest:[]}
  scene.updateMatrixWorld(true)
  return {...map,layout,surfaceAt:undefined}
 }

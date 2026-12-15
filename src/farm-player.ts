@@ -60,6 +60,7 @@ export function attachFarmPlayer(
   let frozen = false
 
   const joystick = ui.querySelector<HTMLButtonElement>('#joystick')!
+  const stickZone=ui.querySelector<HTMLElement>('#stick-zone')!
   const knob = joystick.querySelector<HTMLElement>('span')!
   const sprint = ui.querySelector<HTMLButtonElement>('#sprint')!
   const interact = ui.querySelector<HTMLButtonElement>('#interact')!
@@ -133,7 +134,7 @@ export function attachFarmPlayer(
     if (options.avatar) options.avatar.group.visible = third
     if (third) {
       if (document.pointerLockElement === canvas) document.exitPointerLock()
-    } else if (active) lockMouse()
+    } else if (active&&!matchMedia('(pointer:coarse)').matches) lockMouse()
     options.onView()
   }
 
@@ -182,19 +183,19 @@ export function attachFarmPlayer(
     if (event.pointerId === lookPointer) lookPointer = undefined
   })
 
-  joystick.addEventListener('pointerdown', event => {
+  stickZone.addEventListener('pointerdown', event => {
     if (movePointer !== undefined) return
     movePointer = event.pointerId
     startX = event.clientX
     startY = event.clientY
-    capture(joystick, event.pointerId)
+    capture(stickZone, event.pointerId)
   })
-  joystick.addEventListener('pointermove', event => {
+  stickZone.addEventListener('pointermove', event => {
     if (event.pointerId !== movePointer) return
     stick.set((event.clientX - startX) / 33, (startY - event.clientY) / 33).clampLength(0, 1)
     paintStick()
   })
-  joystick.addEventListener('lostpointercapture', event => {
+  stickZone.addEventListener('lostpointercapture', event => {
     if (event.pointerId !== movePointer) return
     movePointer = undefined
     stick.set(0, 0)

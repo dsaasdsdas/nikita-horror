@@ -547,3 +547,18 @@ dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background
  .is-playing .farm-hud h1{display:none}
  .is-playing .night-bars{width:105px}
 }
+@media(pointer:coarse){
+ .farm-touch #stick-zone{position:absolute;bottom:0;left:0;width:30vw;height:53dvh;display:flex;align-items:end;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+ .farm-touch .farm-actions{margin-left:auto;grid-template-columns:repeat(3,var(--key));gap:7px}
+ .farm-touch .farm-actions button,.farm-touch .farm-actions #discard{border-radius:50%;font-size:11px;letter-spacing:0;padding:0;line-height:1.04}
+ .farm-touch .farm-actions #interact{grid-column:1/-1;border-radius:32px;font-size:15px}
+ .farm-touch #view{position:fixed;top:max(9px,env(safe-area-inset-top));right:calc(max(12px,env(safe-area-inset-right)) + 56px);width:48px;height:48px;border-radius:50%;padding:0;font:600 13px system-ui;color:#ffe4ae;border:1px solid #f3deb782}
+ .farm-hud .farm-options{margin-right:114px}
+ .is-playing .night-bars{inset:max(12px,env(safe-area-inset-top)) auto auto max(14px,env(safe-area-inset-left));gap:4px}
+ .is-playing .night-bar{height:13px;width:clamp(115px,20vw,180px);border-radius:10px;overflow:hidden}
+ .is-playing .farm-hud>div:first-child{padding-top:36px;max-width:49vw}
+ .is-playing .farm-hud h1{display:none}
+ .is-playing .hotbar-cell{min-width:44px}
+ .is-playing #settings button[type=submit]{position:sticky;bottom:0;z-index:1;min-height:44px}
+ .is-playing #settings label{min-height:36px}
+}

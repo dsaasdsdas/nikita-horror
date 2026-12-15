@@ -1,3 +1,4 @@
+import {rigid} from './render-budget'
 import {makePair} from './pair'
 import * as T from 'three'
 
@@ -369,7 +370,35 @@ function originalOwl(kind:string){
   }
   part(tail,new T.IcosahedronGeometry(1,1),shadow,0,-.05,0).scale.set(.116,.345,.115)
   part(tail,new T.ConeGeometry(.092,.22,6),frost,0,-.365,0).rotation.x=Math.PI
+  const scar=surface(0xa85946)
+  const leather=surface(0x482921)
+  const pendant=new T.Group()
+  torso.add(pendant);pendant.position.set(0,.32,.282)
+  part(pendant,new T.CylinderGeometry(.061,.061,.014,8),brass,0,-.045,0).rotation.x=Math.PI/2
+  for(const s of [-1,1]){
+    part(pendant,new T.BoxGeometry(.012,.065,.01),charcoal,.016*s,-.044,.01).rotation.z=s*.35
+    const shoulder=part(torso,new T.IcosahedronGeometry(1,0),shadow,.293*s,.084,0)
+    shoulder.scale.set(.143,.19,.153)
+    const cuff=part(arms[s<0?0:1],new T.CylinderGeometry(.092,.083,.086,8),leather,0,-.36,0)
+    part(cuff,new T.BoxGeometry(.044,.045,.02),brass,0,0,.085)
+    part(head,new T.IcosahedronGeometry(1,0),charcoal,s*.036,-.065,.425).scale.set(.018,.012,.007)
+    for(let i=0;i<3;i++){
+      const blade=part(head,new T.ConeGeometry(.047,.19,4),i===1?frost:shadow,s*(.064+.052*i),.202-.019*i,.097)
+      blade.rotation.set(-.56,0,-s*.55)
+      part(jaw,new T.ConeGeometry(.011,.041,5),frost,s*(.024+.018*i),-.004,.251-.009*i)
+      part(head,new T.IcosahedronGeometry(.006,0),charcoal,s*(.066+.014*i),-.093+.009*(i%2),.341-.019*i)
+    }
+  }
+  for(const offset of [-.032,.067])part(head,new T.BoxGeometry(.014,.081,.013),scar,-.1+offset*.39,.051+offset,.237).rotation.z=-.42
+  part(ears[1],new T.TorusGeometry(.026,.007,4,9),brass,.053,-.029,.056)
+  rigid(head,ears)
+  rigid(torso,[...arms,...legs])
+  rigid(pendant)
+  rigid(jaw)
   function pose(t: number, travel: number, moving: boolean, chasing: boolean, searching: boolean) {
+    pendant.rotation.z=Math.sin(travel*6.6)*.28
+    eye.emissiveIntensity=chasing?1.55:searching?.88:.54
+    tail.rotation.x=chasing?1.28:.86+.12*Math.sin(t*2.15)
     const stride = moving ? Math.sin(travel * 6.6) * (chasing ? .64 : .38) : 0
     const breath = Math.sin(t * (chasing ? 5 : 2.45))
     torso.position.y = 1 + .014 * breath + .049 * Math.abs(stride)
@@ -382,7 +411,7 @@ function originalOwl(kind:string){
     tail.rotation.z = Math.sin(t * (moving ? 5 : 2)) * .39
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1
-      ears[i].rotation.x = (dog ? -.12 : 0) + .09 * stride + side * .055 * Math.sin(t * 3)
+      ears[i].rotation.x = (chasing ? -.68 : searching ? .19*Math.sin(t*7+side) : 0) + .09 * stride + side * .055 * Math.sin(t * 3)
       legs[i].rotation.x = -side * stride
       if(owl) arms[i].rotation.z=side*(chasing?.81+.23*breath:.14+.08*breath)
       arms[i].rotation.x = side * stride * .72 + .045 * breath - (chasing ? .36 : 0)

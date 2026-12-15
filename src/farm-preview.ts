@@ -1,3 +1,4 @@
+import {forestWolf} from './vision'
 import {displays} from './showcase'
 import {fieldKit} from './echo13'
 import {createRadio} from './radio'
@@ -101,7 +102,7 @@ function readChoice(){
 const loopChoice=readChoice()
 const level = loopChoice?4:currentNight
 const trio=loopChoice==='all'
-const rival=hunters[level===4?(loopChoice==='random'?Math.floor(Math.random()*3):Math.floor(clamp(Number(loopChoice),0,0,2))):level===3?0:level-1]
+const rival=level===3?forestWolf:hunters[level===4?(loopChoice==='random'?Math.floor(Math.random()*3):Math.floor(clamp(Number(loopChoice),0,0,2))):level-1]
 let movie:{start:number,draw:ReturnType<typeof film>,ending:boolean}|undefined
 document.title = 'Ночь ' + level + ' · ' + names[level - 1]
 const controls = Object.entries({
@@ -149,11 +150,12 @@ root.innerHTML = `
   <p id="feedback" role="status" hidden></p>
   <button id="exit-hide" hidden>Выйти из укрытия</button>
   <div class="farm-touch" aria-label="Сенсорное управление">
-    <button id="joystick" aria-label="Движение"><span></span></button>
+    <div id="stick-zone"><button id="joystick" aria-label="Движение"><span></span></button></div>
     <button id="pause-touch" aria-label="Пауза и настройки"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7" stroke-width="3"/><circle cx="12" cy="12" r="2"/><path stroke-width="3" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg></button>
+    <button id="view" aria-label="Сменить вид">Вид</button>
     <div class="farm-actions">
-      <button id="view">Вид</button><button id="sprint">Бег</button><button id="crouch" aria-pressed="false">Присесть</button>
-      <button id="dart" ${level===3?'style="display:none"':''}>◎ Атака</button><button id="decoy" ${level>2?'style="display:none"':''}>Шаги</button><button id="discard">Бросить</button><button id="interact">Действие</button>
+      <button id="sprint">Бег</button><button id="crouch" aria-label="Присесть" aria-pressed="false">Сесть</button>
+      <button id="dart" ${level===3?'style="display:none"':''} aria-label="Атака">◎</button><button id="decoy" ${level>2?'style="display:none"':''}>Шаги</button><button id="discard" aria-label="Бросить">Сброс</button><button id="interact">Действие</button>
     </div>
   </div>
   <div id="loading" class="loading" role="status" aria-live="polite">
@@ -211,17 +213,17 @@ root.innerHTML = `
           ? 'Соберите «Альфу», заправьте трактор или заберите ключ у оглушённой Буси и откройте западную калитку.'
           : level === 2
             ? 'Вызови катер одним из двух сигналов. Дай свет маяком на западе или верни голос колоколу на востоке. Дождись катера и садись с края причала № 1. Ася слышит сигнал.'
-            : level===3?'Ищи машину лесника у костра слева. Открой багажник и послушай запись. На кордон пропускают только после сеанса связи.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
+            : level===3?'Через 20 секунд выйдет Пердосрюк. Он слышит бег и видит далеко в стороны. За деревьями двигайся шагом. Ищи машину лесника у костра слева. Открой багажник и послушай запись. На кордон пропускают только после сеанса связи.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
         <details class="secret-guide"><summary>Заметки Никиты · что можно проверить</summary>
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
-            'Справа от старта, рядом с лодочной, есть навес с тюками. Зайди под него со стороны моря, чтобы сбить погоню. Дом с радио больше не защищает. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
+            'Справа от старта, рядом с лодочной, есть навес с тюками. Присядь и пролезь под балкой со стороны моря. За прилавком можно поговорить с барыгой. Дом с радио больше не защищает. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
             '1. От места появления иди налево к зелёной машине. 2. Открой багажник и включи магнитофон. Запомни три цифры. 3. Найди люк Б-17. На стене рядом нажми кнопки с этими цифрами по порядку. 4. Возьми катушку за открытой дверью. 5. Справа от главной тропы найди высокую деревянную вышку. Вставь катушку в приёмник под ней. Нажми действие ещё четыре раза, пока не будет 92 МГц. 6. Пройди в домик за вышкой и включи рацию на столе. 7. Вернись на главную тропу и иди к шлагбауму. Нажми кнопку на правом столбике, дождись подъёма и пройди вперёд. Это выход. Бункер исследовать необязательно.',
             'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
         <p id="control-hint"  class="farm-keyboard"></p>
-        <p class="farm-gestures">Слева движение, справа обзор. ${level===3?'Осмотр без ограничения времени.':'Кнопка «Атака» использует найденный заряд.'}</p>
+        <p class="farm-gestures">Слева движение, справа обзор. ${level===3?'После подготовки время не ограничено.':'Кнопка «Атака» использует найденный заряд.'}</p>
         <p id="load-status" role="status">Подготовка локации…</p>
         <button id="enter-farm" disabled>Начать ночь</button>
       </div>
@@ -518,7 +520,7 @@ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-cycle]'))but
 finaleSkip.onclick=endFilm
 
 function openBriefing() {
-  find('cast').textContent = level===3?'Свободный осмотр · без искателя и таймера':trio?'Буся · Ася':rival.name + ' · ' + rival.nick
+  find('cast').textContent = trio?'Буся · Ася':rival.name + ' · ' + rival.nick
   show(briefing)
   startCast()
   overlay.scrollTop=0
@@ -585,7 +587,6 @@ function loadingStep(text: string, percent: number) {
 
 let castReady = false
 function startCast() {
-  if(level===3){find('cast-canvas').style.display='none';return}
   if (castReady) return
   const canvas = find<HTMLCanvasElement>('cast-canvas')
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true })
@@ -803,7 +804,10 @@ async function boot() {
       registerClip(name,new Audio(URL.createObjectURL(f)))
     }
   }
-  const voice = attachVoice(rival.name,subtitle)
+  const busya=new Audio()
+  registerClip('busya',busya)
+  busya.volume=clipVolume('busya')
+  const voice = attachVoice(rival.name,subtitle,busya)
   let lastFlash=-Infinity
   const night = attachNight({kit13,
     scene, camera, blockers, occluders, layout, level, rival,trio,
@@ -947,7 +951,7 @@ async function boot() {
     const commands:Record<string,string>={remove:'Убрать искателей',restore:'Вернуть искателей',time:'Ещё минута',god:'Бог',heal:'Здоровье',start:'Охота',spawn:'Вызвать искателя',key:'Ключ',part:'Деталь',kit:'Снаряжение',quest:'Задание',home:'На старт',jump:'Телепорт',win:'Завершить',close:'Закрыть'}
     panel.innerHTML='<h2>Пульт тестера</h2><p>До старта доступен выбор ночи. Координаты X и Z.</p><input type=number placeholder=X><input type=number placeholder=Z>'
     for(const [cmd,label] of Object.entries(commands)){
-      if(level===3&&['remove','restore','spawn','start','time'].includes(cmd))continue
+      if(level===3&&['time'].includes(cmd))continue
       if(level!==1&&['part','key','kit'].includes(cmd))continue
       const b=document.createElement('button');panel.append(b);b.textContent=label
       b.onclick=()=>{
@@ -1272,13 +1276,16 @@ async function boot() {
       feedback.hidden = !state.feedback
       root.classList.toggle('is-hit', state.damage)
       root.classList.toggle('is-hidden', state.hidden)
-      const healthFill = find('health-fill')
-      healthFill.style.width = (state.health / 2 * 100) + '%'
-      if (find('health-text').textContent !== String(state.health)) find('health-text').textContent = String(state.health)
+      if (find('health-text').textContent !== String(state.health)){
+        find('health-fill').style.width = (state.health / 2 * 100) + '%'
+        find('health-text').textContent = String(state.health)
+      }
       gameAudio.breathe(player.stamina)
       const stamina = Math.round(player.stamina)
-      find('stamina-fill').style.width = stamina + '%'
-      if (find('stamina-text').textContent !== String(stamina)) find('stamina-text').textContent = String(stamina)
+      if (find('stamina-text').textContent !== String(stamina)){
+        find('stamina-fill').style.width = stamina + '%'
+        find('stamina-text').textContent = String(stamina)
+      }
       root.classList.toggle('is-tired', stamina < 22)
       voice.update()
       drawMap(now)
