@@ -47,3 +47,29 @@ export function flight(scene:T.Scene){
   pig.position.set(p.x+t*4%90-40,11+Math.sin(t),p.z-9)
  }
 }
+
+// A single diffuse flash uses the existing moon. Delay the sound in game time.
+export function storm(moon:T.DirectionalLight,seed:number,thunder:(sheltered:boolean)=>void){
+ const base=moon.intensity
+ let clock=0,wetTime=0,flash=-Infinity,echo=Infinity
+ let wait=9+seed%12
+ const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ return (dt:number,wet:number,sheltered:boolean,gentle:boolean,underground:boolean)=>{
+  clock+=dt
+  if(wet>.68&&!underground)wetTime+=dt
+  else wetTime=0
+  if(wetTime>=wait){
+   wetTime=0
+   wait=31+next()*29
+   flash=gentle||sheltered?-Infinity:clock
+   echo=clock+1.1+next()*1.8
+  }
+  if(gentle||sheltered||underground)flash=-Infinity
+  const age=clock-flash
+  moon.intensity=base+(age<.8?2.6*T.MathUtils.smoothstep(age,0,.1)*Math.exp(-5*Math.max(0,age-.1)):0)
+  if(clock>=echo){
+   echo=Infinity
+   if(!underground)thunder(sheltered)
+  }
+ }
+}

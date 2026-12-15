@@ -4,7 +4,7 @@ import {fieldKit} from './echo13'
 import {createRadio} from './radio'
 import {forestView,prepareView} from "./render-budget"
 import {tilesReady} from "./surfaces"
-import {flight} from './sky'
+import {flight,storm} from './sky'
 import {batchScenery,meadow,underground} from './terrain'
 import {boutique,hands,type Wallet} from './beta'
 import {inspectCoin} from './relic'
@@ -802,8 +802,9 @@ async function boot() {
   const vector = new T.Vector3()
   const center = new T.Vector2()
   let lampOn = true
-  const fly=flight(scene)
-  const skyStart=performance.now()
+  const fly=level<4?flight(scene):undefined
+  const weatherSound=level<4?storm(moon,seed,gameAudio.thunder):undefined
+  let flightTime=0
   let rising=0
   let started = false
 
@@ -1372,7 +1373,8 @@ async function boot() {
       const dt = Math.min(elapsed / 1000, .05)
       farm?.animateHerd(now * .001)
       player.update(dt)
-      fly((performance.now()-skyStart)/1000,player.feet())
+      flightTime+=Math.min(.32,elapsed/1000)
+      fly?.(flightTime,player.feet())
       if(rising){
         const t=Math.max(0,(performance.now()-rising)/4200)
         if(t<1){
@@ -1469,6 +1471,7 @@ async function boot() {
       logbook.tick(elapsed/1000,player.feet(),state.health)
       if(!wasLow&&player.crouching)gameAudio.play('cloth')
       wasLow=player.crouching
+      weatherSound?.(Math.min(elapsed/1000,.32),scene.userData.wet??0,!!scene.userData.roof,settings.gentle,player.eye().y<0)
       rainWait-=Math.min(elapsed/1000,.05)
       if(rainWait<=0&&level<4){rainWait=.22;gameAudio.rain(scene.userData.wet??0,scene.userData.roof??0)}
       if(level===2&&scene.userData.ship!==passedShip&&scene.userData.ship!==undefined){

@@ -147,6 +147,8 @@ export function outdoors(level:number,scene:T.Scene,low:boolean,weatherSeed?:num
    net.position.set(8.15,2.65,7.44)
    const grid=new T.Mesh(new T.PlaneGeometry(2.6,1.72,12,8),new T.MeshBasicMaterial({color:0x63968a,wireframe:true,transparent:true,opacity:.6}))
    grid.position.y=-.86;net.add(grid)
+   ship.position.set(-18,-.18,-24)
+   coastName.visible=false
    scene.add(net,ship)
  }
  const prints=new T.InstancedMesh(new T.CircleGeometry(1,7),new T.MeshBasicMaterial({color:0x191510,transparent:true,opacity:.65,depthWrite:false}),32)

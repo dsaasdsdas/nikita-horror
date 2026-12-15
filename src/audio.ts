@@ -499,5 +499,12 @@ export function createAudio() {
     if(roof===2)tone(1320+Math.random()*580,.052,'sine',.013*wet,'ambient',800)
     if(roof===1)burst(.06,'lowpass',530,1,.08*wet,'ambient')
   }
-  return { stereo,rain,breathe, start: ensure, play, beep, setVolumes, ambientStart, ambientStop, startChase, stopChase, startMusic, stopMusic, level: () => level }
+  function thunder(sheltered:boolean){
+    if(!context||context.state!=='running'||!volumes.ambient||!volumes.master)return
+    const gain=sheltered?.36:1
+    burst(.61,'lowpass',640,.62,.32*gain,'ambient')
+    burst(1.95,'lowpass',164,1.3,1.12*gain,'ambient')
+    tone(72,1.65,'sine',.085*gain,'ambient',37)
+  }
+  return { stereo,rain,thunder,breathe, start: ensure, play, beep, setVolumes, ambientStart, ambientStop, startChase, stopChase, startMusic, stopMusic, level: () => level }
 }
