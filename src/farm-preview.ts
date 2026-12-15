@@ -162,6 +162,9 @@ root.innerHTML = `
 
     </div>
   </header>
+  <div id="relay-pad" hidden aria-label="Замок реле">
+    <output></output><button>1</button><button>2</button><button>3</button>
+  </div>
   <div id="inventory-panel" class="inventory-panel" aria-label="Инвентарь" hidden></div>
   <div id="countdown" class="countdown" role="status" hidden></div>
   <div class="night-bars" hidden>
@@ -240,7 +243,7 @@ root.innerHTML = `
           ? 'Соберите «Альфу», заправьте трактор или заберите ключ у оглушённой Буси и откройте западную калитку.'
           : level === 2
             ? 'Вызови катер одним из двух сигналов. Дай свет маяком на западе или верни голос колоколу на востоке. Дождись катера и садись с края причала № 1. Ася слышит сигнал.'
-            : level===3?'Через 20 секунд выйдет Пердосрюк. Он слышит бег и видит далеко в стороны. За деревьями двигайся шагом. Ищи машину лесника у костра слева. Открой багажник и послушай запись. На кордон пропускают только после сеанса связи.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
+            : level===3?'Через '+(settings.nightmare?20:45)+' секунд выйдет Пердосрюк. Он слышит бег и видит далеко в стороны. За деревьями двигайся шагом. Иди налево по тропе к задней двери машины. У реле вводи код с записи. Люк в земле можно обойти. Открой багажник и послушай запись. На кордон пропускают только после сеанса связи.':'Батарея и ключ за дальними рядами. Включи кассу. Время откатится. Пробей чек у торцов рядов в указанном порядке и открой служебную дверь.'}</p>
         <details class="secret-guide"><summary>Заметки Никиты · что можно проверить</summary>
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
@@ -1045,6 +1048,20 @@ async function boot() {
     playSound(240, .08)
   }
 
+  const keypad=find('relay-pad')
+  const digits=keypad.querySelector('output')!
+  function enterDigit(i:number){
+    if(!started||pausedAt||rising||!noteOverlay.hidden||document.querySelector('dialog[open]'))return false
+    const panel=night.keypad()
+    if(!panel)return false
+    panel.enter(i)
+    keypad.hidden=!night.keypad()
+    return true
+  }
+  keypad.querySelectorAll('button').forEach((key,i)=>{
+    key.onpointerdown=e=>e.stopPropagation()
+    key.onclick=()=>{enterDigit(i);canvas.focus()}
+  })
   const exitHide=find('exit-hide')
   exitHide.onclick=()=>{if(night.hud().hidden)interact();canvas.focus()}
   selectSlot = index => {const id=index>=3?night.hud().quick[index]?.id:'';extraHand=id&&extraHand!==id?id:'';night.select(index)}
@@ -1062,7 +1079,10 @@ async function boot() {
     if (!started || event.repeat || night.finished()||!noteOverlay.hidden) return
     if(pausedAt||document.querySelector('dialog[open]'))return
     if(event.code==='KeyG')night.decoy()
-    if (/^(Digit|Numpad)[123]$/.test(event.code))extraHand=""
+    if (/^(Digit|Numpad)[123]$/.test(event.code)){
+      if(enterDigit(Number(event.code.slice(-1))-1))return
+      extraHand=""
+    }
     if (event.code === 'Digit1' || event.code === 'Numpad1') night.select(0)
     else if (event.code === 'Digit2' || event.code === 'Numpad2') night.select(1)
     else if (event.code === 'Digit3' || event.code === 'Numpad3') night.select(2)
@@ -1276,7 +1296,10 @@ async function boot() {
     } else if(level===2||level===3){
       planRect(-24,-16,24,16,level===2?'#60513e':'#19382c')
       if(level===2){planRect(-24,-16,24,-9,'#29526a');planRect(-1.5,-16,1.5,-9,'#aa8455')}
-      for(const b of blockers)if(b.max.z> -9)planRect(b.min.x,b.min.z,b.max.x,b.max.z,'#797265')
+      for(const line of layout.trails??[])for(let i=1;i<line.length;i++){
+        planLine(line[i-1][0],line[i-1][1],line[i][0],line[i][1],'#97774f',9)
+      }
+      for(const b of blockers)if(b.max.z> -9&&b.max.y>0)planRect(b.min.x,b.min.z,b.max.x,b.max.z,'#797265')
       for(const [x,z] of level===3?[[-15,11],[-6,1],[13,0],[13,-9],[0,-14]]:[[-12,-3],[12,-5],[0,-14]])planRect(x-.65,z-.5,x+.65,z+.5,'#ffcb71')
     } else {
       planRect(bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ, '#18241f')
@@ -1316,6 +1339,16 @@ async function boot() {
       const [x,y]=mapPoint(-10,12),sx=x*mini.width/plan.width,sy=y*mini.height/plan.height
       mapCanvas.fillStyle='#153927';mapCanvas.fillRect(sx-11,sy-9,22,18)
       mapCanvas.fillStyle='#67ffad';mapCanvas.fillRect(sx-7,sy-2,14,4);mapCanvas.fillRect(sx-2,sy-7,4,14)
+    }
+    if(layout.relay&&p.y>=0){
+      const [x,z]=layout.relay.goal()
+      const [a,b]=mapPoint(x,z)
+      mapCanvas.save()
+      mapCanvas.translate(a*mini.width/plan.width,Math.min(mini.height-6,b*mini.height/plan.height))
+      mapCanvas.rotate(Math.PI/4)
+      mapCanvas.fillStyle='#78ffcd';mapCanvas.fillRect(-3,-3,6,6)
+      mapCanvas.strokeStyle='#78ffcd';mapCanvas.strokeRect(-5,-5,10,10)
+      mapCanvas.restore()
     }
     const [px, py] = mapPoint(p.x, p.z)
     mapCanvas.save()
@@ -1441,12 +1474,18 @@ async function boot() {
       if(layout.relay){
         const p=player.feet()
         const inside=p.y<0
+        const panel=night.keypad()
+        keypad.hidden=!panel
+        if(panel){
+          const display=(coarse?'':'Клавиши 1–3 · ')+panel.text
+          if(digits.textContent!==display)digits.textContent=display
+        }
         shelterWay.hidden=inside
         camera.getWorldDirection(facing14)
         const [gx,gz]=layout.relay.goal()
         const x=gx-p.x,z=gz-p.z
         const turn=Math.atan2(facing14.x*z-facing14.z*x,facing14.x*x+facing14.z*z)
-        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+'  К цели'
+        const label=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(4*turn/Math.PI)+8)%8]+'  '+['Багажник','Запись','Реле','Катушка','Вышка','92 МГц','Рация','Шлагбаум','Выход'][layout.relay.stage()]
         if(shelterWay.textContent!==label)shelterWay.textContent=label
       }
       const ids=state.quick.map(x=>x?.id??'').join(',')
@@ -1560,7 +1599,7 @@ if(import.meta.env.PROD&&'serviceWorker' in navigator&&location.protocol.startsW
      const sw=navigator.serviceWorker.controller
      if(!sw)return
      const channel=new MessageChannel()
-     channel.port1.onmessage=e=>{if(e.data===21)find('ready20').textContent='Можно играть без сети · v21';channel.port1.close()}
+     channel.port1.onmessage=e=>{if(e.data===22)find('ready20').textContent='Можно играть без сети · v22';channel.port1.close()}
      sw.postMessage('offline-status',[channel.port2])
    }catch{find('ready20').textContent='Не удалось проверить кэш'}
  }

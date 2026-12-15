@@ -599,3 +599,15 @@ dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background
  #ticket0300 strong{font-size:23px;margin-bottom:4px}
  #ticket0300 p{font-size:16px;margin:9px 0}
 }
+
+#relay-pad {
+  position:absolute; z-index:12; left:50%; top:61%; transform:translateX(-50%);
+  display:flex; flex-wrap:wrap; justify-content:center; width:194px; gap:5px;
+  padding:6px; border:1px solid #9a8b61; background:#101a19ed; border-radius:7px;
+  color:#ffe0a2; font:bold 15px monospace; touch-action:none;
+}
+#relay-pad output {width:100%;text-align:center;white-space:nowrap}
+#relay-pad button {font:bold 23px monospace; width:54px;height:46px;padding:0;background:#34443c}
+#relay-pad button:active {background:#417658}
+#app:not(.is-playing) #relay-pad, #app:has(dialog[open]) #relay-pad {display:none}
+@media (pointer:fine) {#relay-pad {width:250px} #relay-pad button {display:none}}

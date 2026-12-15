@@ -27,7 +27,7 @@ export function boutique(w:Wallet,progress:()=>number,tokens:()=>number,save:()=
  }
  function draw(){
   const free=w.free>Date.now()
-  d.innerHTML='<header>NIKITA　 /　 СЕЗОН 21 <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Никита')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
+  d.innerHTML='<header>NIKITA　 /　 СЕЗОН 22 <button id="leave-b">Закрыть ×</button></header><h2>'+(mode?'Искатели':'Никита')+'</h2><p>'+w.fat+' ЖИРтонов　 ◆ '+tokens()+' жетонов Fortnite　 <b></b></p><section></section>'
   const tab=document.createElement('button')
   tab.textContent=mode?'К Никите':'К искателям'
   tab.onclick=()=>{mode=!mode;draw()}

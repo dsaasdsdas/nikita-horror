@@ -9,16 +9,16 @@ const lamp=(color:number)=>new T.MeshBasicMaterial({color})
 const stops=[
  [-15,12.25,'Машина у лагеря · открыть багажник'],
  [-15,12.25,'Включить магнитофон в багажнике'],
- [-5,1.3,'Ввести код на стене рядом с люком'],
- [-6.4,.15,'Забрать катушку за дверью'],
- [13,.9,'Вышка · поставить катушку'],
+ [-5,1.3,'Реле · панель справа'],
+ [-6.4,.15,'Реле · катушка слева'],
+ [13,.9,'Под вышкой · вставить катушку'],
  [13,.9,'Вышка · настроить частоту'],
  [13,-8.4,'Сторожка · передать сигнал'],
  [1.86,-13.6,'Кордон · поднять шлагбаум'],
  [0,-14.9,'Пройти за шлагбаум']
 ] as const
 
-export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
+export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number,ripple?:(time:number)=>void){
  const dark=matte(0x192123),olive=matte(0x58613b),rust=matte(0xaa4926),steel=matte(0x647171)
  const amber=lamp(0xffba57),jade=lamp(0x68ffd1),red=lamp(0xec4737),cream=matte(0xdac395)
  function put(parent:T.Object3D,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){
@@ -32,7 +32,7 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
    const o=new T.Group();scene.add(o);o.position.set(x,y,z);return o
  }
  // Forestry service van, the rear door pivots at the roof.
- solid(-15,10.05,2.1,4.35)
+ const screens=[solid(-15,10.05,2.1,4.35,2.05)]
  box(-15,.65,10,2,.61,4.28,olive)
  box(-15,1.06,8.35,2,.28,1.08,olive)
  box(-15,1.38,9.78,1.88,1,1.86,dark)
@@ -64,7 +64,7 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
  function newGroup(){return pivot(0,0,0)}
  board(scene,'ЛЕС  •  17',-15,.65,12.225,.94)
  // Exterior service bay, separate from the existing bunker.
- solid(-6,-.38,4,3.15)
+ screens.push(solid(-6,-.38,4,3.15,2.9))
  box(-6,1.45,-1.62,4,2.9,.48,steel)
  box(-6,2.84,-.25,4.35,.24,3.16,olive)
  for(const x of [-7.74,-4.73])box(x,1.37,-.14,x< -6?.51:1.55,2.74,2.68,steel)
@@ -123,15 +123,30 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
  let stage=0,input='',freq=0,raise=0,open=0,trunk=0,time=0,playing=0
  const fx=grove(scene,box,solid)
  const goal=()=>stops[stage]
+ function press(i:number,say:(s:string)=>void,sound:(s:string)=>void){
+   if(stage!==2||!buttons[i])return
+   input+=String(i+1);buttons[i].material=jade
+   if(input===code){
+     indicator.material=jade;sound('install');stage++;say('Затвор открыт. Возьми катушку слева.')
+   }else if(input.length===3){
+     input='';buttons.forEach(b=>b.material=dark);say('Код сброшен. Введи '+code+' заново.')
+   }
+ }
  return {
+   screens,
+   panel(p:T.Vector3,aim:Aim,say:(s:string)=>void,sound:(s:string)=>void){
+     if(stage!==2||p.y<0||p.z<=1.3||!aim(buttons[1].position,2.85,1.08))return
+     return {text:code+'  /  '+input.padEnd(3,'·'),enter(i:number){sound('click');press(i,say,sound)}}
+   },
    hint(p:T.Vector3){
+     if(stage===8&&raise<1)return 'Шлагбаум поднимается…'
      const [x,z,title]=goal()
      const suffix=stage===2?' · '+code+' / '+(input||'—'):stage===5?' · '+(88+freq)+' / 92 МГц':''
      return title+suffix+' · '+Math.ceil(Math.hypot(p.x-x,p.z-z))+' м'
    },
    goal,stage:()=>stage,code:()=>code,
    tick(dt:number,p:T.Vector3,win:()=>void){
-     time+=dt;playing-=dt
+     time+=dt;playing-=dt;ripple?.(time)
      if(stage>0)trunk=Math.min(1,trunk+dt*1.6)
      lid.rotation.x=-1.85*T.MathUtils.smoothstep(trunk,0,1)
      if(playing>0)for(const r of reels)r.rotation.z+=dt*6
@@ -157,16 +172,13 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
          say('Код наружной двери: '+code.split('').join(' · ')+'. Забери катушку для вышки. На обороте плёнки шёпот — «В три открывай вторую кассу».')
        })
      }
-     for(const [i,key] of buttons.entries())if(p.z>1.3&&aim(key.position,2.7,.224)){
-       return button(stage<2?'Осмотреть замок':stage>2?'Отперто':'Нажать '+(i+1)+' · '+input,()=>{
+     for(const [i,key] of buttons.entries())if(stage<=2&&p.z>1.3&&aim(key.position,2.7,.224)){
+       return button(stage<2?'Осмотреть замок':'Нажать '+(i+1)+' · '+input,()=>{
          if(stage<2){say('Код остался в машине лесника.');return}
-         if(stage!==2)return
-         input+=String(i+1);key.material=jade
-         if(input===code){indicator.material=jade;sound('install');advance('Затвор открыт. Возьми катушку.')}
-         else if(input.length===3){input='';buttons.forEach(b=>b.material=dark);say('Неверный код. Попробуй ещё раз.')}
+         press(i,say,sound)
        })
      }
-     if(stage===3&&p.z>1.3&&open>.8&&aim(v(-6.42,1.53,.35),3.35,.65))return button('Взять катушку',()=>{
+     if(stage===3&&p.z>1.3&&open>.8&&aim(v(-6.42,1.53,.35),3.35,.92))return button('Взять катушку',()=>{
        coil.visible=false;advance('Отнеси катушку к приёмнику под вышкой.')
      })
      if(p.z>.6&&aim(v(13,1.21,.68),2.8,1.02)){
@@ -183,8 +195,8 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number){
        if(stage!==6){say(stage>6?'Разрешение получено.':'Нет сигнала. Нужна настройка вышки.');return}
        led.material=jade;fx.ready();sound('receipt');advance('Кордон отвечает. Нажми кнопку на правой стойке шлагбаума.')
      })
-     if(aim(v(1.92,1.2,-13.5),2.6,.69)||aim(v(0,1,-13.85),2.6,.8))return button(stage===8?'Путь открыт':'Поднять шлагбаум',()=>{
-       if(stage===7){sound('engine');advance('Выходи по дороге за шлагбаум.')}
+     if(aim(v(1.92,1.2,-13.5),2.6,.69)||aim(v(0,1,-13.85),2.6,.8))return button(stage===8?(raise<1?'Шлагбаум поднимается…':'Путь открыт'):'Поднять шлагбаум',()=>{
+       if(stage===7){sound('engine');advance('Дождись подъёма и пройди между столбами.')}
        else say(stage<7?'Сначала получи разрешение по рации.':'Иди за шлагбаум.')
      })
      return fx.action(aim,say,button)

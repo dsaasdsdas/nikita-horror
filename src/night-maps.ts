@@ -1,3 +1,4 @@
+import {routes,lanes,clearing,forestry,hides} from './forest-trails'
 import {relay} from './relay'
 import {board} from './forest14'
 import {marine as marineSurface,tile,shopFinish,cartonLabels} from './surfaces'
@@ -1027,9 +1028,12 @@ export function forest(layoutSeed?:number){
  const ground=box(0,-.18,0,132,.34,132,new T.MeshLambertMaterial({map:tile('coat',35,35),color:0x54603b}))
  ground.userData.terrain=true
  const trail=new T.MeshLambertMaterial({map:tile('coat',6,2),color:0x997755})
- for(const [x,z,w,d] of [[0,0,2.4,32],[0,4,30,2],[13,-1,2,12],[-12,6,2,5]]){
-   box(x,-.008,z,w,.012,d,trail).userData.terrain=true
- }
+ const road=new T.InstancedMesh(new T.BoxGeometry(),trail,lanes.length)
+ lanes.forEach(({x,z,length,angle},i)=>{
+   road.setMatrixAt(i,new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(1.86,.012,length+.94)).setPosition(x,-.008,z))
+ })
+ road.userData.terrain=true
+ scene.add(road)
  let seed=171
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const trees:number[][]=[]
@@ -1038,6 +1042,7 @@ export function forest(layoutSeed?:number){
   const x=i*3+rand()*1.8,z=j*3+rand()*1.8
   if(Math.abs(x)<24&&Math.abs(z)<17&&(Math.abs(x)<3||Math.abs(z-4)<2.7||Math.abs(x-13)<5&&z> -13||Math.abs(x+12)<6&&z>0))continue
   if(x> -9&&x< -3&&z> -3&&z<3||x>2&&x<5&&z>7&&z<11)continue
+  if(Math.abs(x)<24&&Math.abs(z)<17&&clearing(x,z))continue
   trees.push([x,z,.7+rand()*.78])
   if(Math.abs(x)<23&&Math.abs(z)<16){
     const trunk=new T.Box3(new T.Vector3(x-.24,0,z-.24),new T.Vector3(x+.24,5,z+.24))
@@ -1117,8 +1122,18 @@ export function forest(layoutSeed?:number){
   board(scene,label,1.7,1.61,z+.11,2.9)
   board(scene,z===9?'← ВЫШКА    МАШИНА →':'← СВЯЗЬ    КОРДОН ↓',1.7,1.61,z-.11,2.9,Math.PI)
  }
- const layout:NightLayout={bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[-8,-5],patrol:[[16,-5],[10,-9],[6,4],[0,-10],[-8,-5],[-12,7],[-4,10],[0,3],[11,7],[16,1]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
- trunks,relay:relay(scene,blockers,layoutSeed),quest:[],
+ // Trail boards face the incoming player at each fork.
+ for(const [x,z,angle,text] of [
+   [-10.65,11.86,.86,'②  РЕЛЕ  ↗'],[-8.35,3.98,0,'РЕЛЕ  ↗'],
+   [-2.64,2.1,-1.3,'③  ВЫШКА  ↗'],[15.75,2.87,-1.1,'④  СВЯЗЬ  ↖'],
+   [11.24,-5.65,Math.PI,'КОРДОН  →']
+ ] as const){
+   box(x,.9,z,.1,1.8,.1,bark,true)
+   board(scene,text,x,1.58,z,1.83,angle)
+ }
+ const ripple=forestry(scene,blockers,trunks)
+ const layout:NightLayout={trails:routes,hiding:hides,bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[-8,-5],patrol:[[16,-5],[10,-9],[6,4],[0,-10],[-8,-5],[-12,7],[-4,10],[0,3],[11,7],[16,1]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
+ trunks,relay:relay(scene,blockers,layoutSeed,ripple),quest:[],
  secret:{point:[-12,6.6],title:'Копия чека',text:'03:01. Смена №17. Итог — ноль. С обратной стороны записано твоим почерком «Я вышел. Теперь твоя очередь».'}}
  scene.updateMatrixWorld(true)
  return {...map,layout,surfaceAt:undefined}

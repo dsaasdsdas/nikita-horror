@@ -37,6 +37,7 @@ export type NightLayout = {
   tide?:(seconds:number,method:string,elapsed:number,depart:number)=>void
   bounds: Bounds
   start: Point
+  trails?:readonly (readonly number[])[][]
   trunks?:T.Box3[]
   hunter: Point
   patrol: readonly Point[]
@@ -497,7 +498,7 @@ export function attachNight(options: {
     silhouetteUntil = now + 1600
   }
 
-  const treeHit=new T.Vector3()
+  const treeHit=new T.Vector3(),upSight=new T.Vector3(0,1,0)
   function visible(from: T.Vector3, to: T.Vector3) {
     direction.subVectors(to, from)
     const range = direction.length()
@@ -516,6 +517,15 @@ export function attachNight(options: {
   function bodyVisible(from:T.Vector3){
     const base=feet()
     if(safe()||pen?.inside(base))return false
+    // Opaque to the hunter only. The player can still reach the coil inside the bay.
+    if(layout.relay){
+      direction.copy(base).addScaledVector(upSight,1.22).sub(from)
+      const length=direction.length()
+      ray.ray.set(from,direction.normalize())
+      for(const screen of layout.relay.screens){
+        if(ray.ray.intersectBox(screen,treeHit)&&treeHit.distanceToSquared(from)<length*length)return false
+      }
+    }
     const height=eye().y-base.y<1.24?1.19:1.62
     const side=sideSample.set(from.z-base.z,0,base.x-from.x).normalize()
     const sample=bodySample
@@ -775,7 +785,7 @@ export function attachNight(options: {
     if(kit)kit.key.position.copy(vary(kit.key.position)).setY(.2)
     previousCamera.copy(feet())
     group.visible = true
-    deadline = performance.now() + (level===1?29200:20000)
+    deadline = performance.now() + (level===1?29200:level===3&&!options.nightmare?45000:20000)
     phase = 'preparing'
 
   }
@@ -849,7 +859,7 @@ export function attachNight(options: {
       if(conversation)return conversation
     }
     if(!hiddenAt){const extra=options.kit13.action(feet(),lookingAt,options.placePlayer,notify);if(extra)return extra}
-    if(layout.relay){
+    if(layout.relay&&!hiddenAt){
       const task=layout.relay.action(lookingAt,feet(),notify,id=>{
         if(id.startsWith('code'))options.custom?.(id)
         else options.sfx?.(id)
@@ -1483,7 +1493,7 @@ export function attachNight(options: {
       if (left < .001) route.shift()
       else {
         const pace = brain === 'chase' ? (level===2&&rival.kind==='asya'?3.32:rival.run) : rival.walk
-        const amount = Math.min(left, pace * pressure * dt)
+        const amount = Math.min(left, pace * pressure * dt * (level===3&&!options.nightmare ? .94 : 1))
         actor.position.addScaledVector(delta, amount / left)
         actor.rotation.y = Math.atan2(delta.x, delta.z)
         if(amount>=left)route.shift()
@@ -1778,6 +1788,10 @@ export function attachNight(options: {
   }
 
   return {
+    keypad(){
+      if(hiddenAt||ending||(phase!=='preparing'&&phase!=='playing'))return
+      return layout.relay?.panel(feet(),lookingAt,notify,id=>options.sfx?.(id))
+    },
     start, update, action, useDart, hud, decoy,
     extendPause(ms:number){
       const shift=(t:number)=>t?t+ms:t
