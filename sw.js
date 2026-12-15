@@ -1,5 +1,5 @@
 const prefix='nikita-horror-'+self.registration.scope+'-'
-const version=prefix+'18'
+const version=prefix+'19'
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const files=await (await fetch('./offline.json',{cache:'no-store'})).json()
   const store=await caches.open(version)
