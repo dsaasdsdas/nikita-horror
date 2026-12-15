@@ -1,0 +1,27 @@
+name: Verify storm preview and attach corrected trailer
+on:
+  push:
+    branches: ['publish/sky-fix']
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          sha256sum -c media/checksums
+          npm ci
+          node scripts/sky.mjs
+          npm run build
+          (cd dist && zip -qr ../Nikita-Sky-Preview-Web.zip .)
+          unzip -tq Nikita-Sky-Preview-Web.zip
+      - name: Attach preview without changing existing builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v20 media/Nikita-0300-Fixed.mp4 media/Nikita-Sky-Before-After.jpg Nikita-Sky-Preview-Web.zip
