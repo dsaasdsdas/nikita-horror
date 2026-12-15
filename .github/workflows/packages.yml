@@ -1,0 +1,80 @@
+name: Package game
+on:
+  push:
+    branches: ['publish/21']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and verify
+        run: |
+          set -eu
+          git checkout --detach HEAD^
+          N=$(node -p "require('./package.json').version.split('.')[0]")
+          test "$GITHUB_REF_NAME" = "publish/$N"
+          echo "N=$N" >> "$GITHUB_ENV"
+          npm ci
+          node scripts/sky.mjs
+          node scripts/vision16.mjs
+          node scripts/forest19.mjs
+          node scripts/route13.mjs
+          node scripts/relay141.mjs
+          npm run build
+          (cd dist && zip -qr "../Nikita-$N-Web.zip" .)
+          python3 desktop/build.py --player
+          mv NIKITA-x64.zip "Nikita-$N-Windows.zip"
+          VITE_ADMIN=1 npm run build
+          python3 desktop/build.py
+          mv NIKITA-Admin-x64.zip "Nikita-$N-Admin.zip"
+          git archive -o "Nikita-$N-Source.zip" HEAD
+          for f in Nikita-*.zip; do unzip -tq "$f"; done
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v20 -p Nikita-0300-Fixed.mp4 -p Nikita-Sky-Before-After.jpg -p Nikita-0300-Lines.txt -p Nikita-20-Voices.zip
+          echo "46e5b90743ab80db5492dda1faca716fd17b03ac3906f0c2bef7cad03d5101ef  Nikita-0300-Fixed.mp4" | sha256sum -c -
+          gh release create "v$N" --draft Nikita-*.zip Nikita-0300* Nikita-Sky-Before-After.jpg REPORT"$N".md IPHONE.md --target "$(git rev-parse HEAD)" --title "NIKITA HORROR $N" --notes "Гроза и случайная погода на ферме, наклоны Z/X, новые текстовые реплики и тайна 03:00. Лист записи из v20 дополнен отдельным файлом Nikita-0300-Lines.txt. [Установить на iPhone через Safari](https://dsaasdsdas.github.io/nikita-horror/) · [Инструкция](https://github.com/$GITHUB_REPOSITORY/blob/v$N/IPHONE.md). Android APK с тестовой подписью может потребовать переустановки с потерей локальных данных. Windows x64 — распакуйте весь архив и запустите Nikita$N/NIKITA.exe. Для тестеров есть отдельная сборка Admin с F8. Временный голос Никиты синтезирован. Web — для сайта с HTTPS. [Отчёт и скриншоты](https://github.com/$GITHUB_REPOSITORY/blob/v$N/REPORT$N.md)."
+
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: |
+          git checkout --detach HEAD^
+          npm ci
+          npm run build
+          mkdir -p android/app/src/main/assets
+          cp -r dist/. android/app/src/main/assets/
+          gradle -p android assembleRelease
+          N=$(node -p "require('./package.json').version.split('.')[0]")
+          echo "N=$N" >> "$GITHUB_ENV"
+          cp android/app/build/outputs/apk/release/app-release.apk "Nikita-$N-Android.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "Nikita-$N-Android.apk"
+      - name: Attach verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v$N" "Nikita-$N-Android.apk"
+          gh release edit "v$N" --draft=false --latest
