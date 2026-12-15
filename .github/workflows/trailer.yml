@@ -1,0 +1,21 @@
+name: Attach trailer and recording supplement
+on:
+  push:
+    branches: ['publish/0300']
+    paths: ['media/**','.github/workflows/trailer.yml']
+permissions:
+  contents: write
+jobs:
+  trailer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and attach to v20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd media
+          sha256sum -c checksums
+          gh release upload v20 Nikita-0300.mp4 Nikita-0300-Lines.txt Nikita-0300-Ticket.jpg
