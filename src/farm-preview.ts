@@ -223,7 +223,7 @@ root.innerHTML = `
       <div id="story" hidden></div>
       <div id="controls-screen" hidden>
         <h2>Управление</h2>
-        <p>Переназначьте клавиши перед началом. Нажмите на клавишу и введите новую.</p>
+        <p>Удерживай Z / X, чтобы выглянуть от первого лица. Если назначить на них другое действие, наклон отключится.</p>
         <div class="controls-grid">
           ${controls.map(([key, label]) => '<label>' + label + '<button type="button" data-bind="' + key + '"></button></label>').join('')}
         </div>
@@ -326,12 +326,29 @@ root.innerHTML = `
 
 const find = <E extends HTMLElement = HTMLElement>(id: string) => root.querySelector<E>('#' + id)!
 const overlay = find('farm-start')
+const launchTime=new Date()
+const ticketNight=launchTime.getHours()===3&&launchTime.getMinutes()===0
+function secretReceipt(){
+  const stamp=launchTime.toDateString()
+  if(!ticketNight||sessionStorage.getItem('ticket0300')===stamp)return
+  const receipt=document.createElement('dialog')
+  receipt.id='ticket0300'
+  receipt.innerHTML=`<form method="dialog"><strong>МАГНУЗ</strong>
+    КАССА 02　/　03:00<br>СМЕНА № 17
+    <hr>ГАЗЯВА　　　　 × 1<br>ВОЗВРАТ　　　 −1<hr>
+    ИТОГО　　　　 0 ₽<p>Никита, ты уже забирал этот чек. Завтра.</p>
+    <button>Забрать чек</button></form>`
+  document.body.append(receipt)
+  receipt.onclose=()=>{receipt.remove();gameAudio.play('receipt')}
+  receipt.showModal()
+  sessionStorage.setItem('ticket0300',stamp)
+}
 if(!sessionStorage.getItem('warning10')&&!(import.meta.env.DEV&&location.search.includes('play'))){
   const warning=document.createElement('dialog')
   warning.id='warning10'
   warning.innerHTML='<form method="dialog"><strong>Дисклеймер:</strong> если вы посмеялись с этой игры, вы реально ебанутый алкаш. Приятной игры!<button>Продолжить</button></form>'
   document.body.append(warning)
-  warning.onclose=()=>{sessionStorage.setItem('warning10','1');warning.remove()}
+  warning.onclose=()=>{sessionStorage.setItem('warning10','1');warning.remove();secretReceipt()}
   warning.showModal()
 }
 const menu = find('menu-actions')
@@ -407,6 +424,7 @@ function applyAudioVolumes() {
   })
 }
 applyAudioVolumes()
+if(!document.getElementById('warning10'))secretReceipt()
 let selectSlot = (_index: number) => {}
 const hotbar = createHotbar(inventoryPanel, index => selectSlot(index))
 
@@ -957,6 +975,7 @@ async function boot() {
   let lastFlash=-Infinity
   let soundTimer=0
   const night = attachNight({kit13,
+    canSpeak:()=>!radioActive&&noteOverlay.hidden&&Array.from(clips.values()).every(c=>c.paused||c.ended),
     nightmare:settings.nightmare,shift,seed,fixed:!!manual||settings.daily,footCaption:(person,side)=>{
       if(!settings.captions)return
       const text=find("direction20");text.textContent=person+" · "+side;text.hidden=false

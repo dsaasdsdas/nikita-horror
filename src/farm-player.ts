@@ -37,6 +37,8 @@ export function attachFarmPlayer(
   const ray = new T.Ray()
   const back = new T.Vector3()
   const hit = new T.Vector3()
+  let lean=0
+  const clearance=new T.Box3()
   let heading = -.3
   let pitch = 0
   let active = false
@@ -110,6 +112,7 @@ export function attachFarmPlayer(
   function reset() {
     lastPush=-Infinity;quickRun=pushed=false
     keys.clear()
+    lean=0
     stick.set(0, 0)
     paintStick()
     sprintPointer = movePointer = lookPointer = undefined
@@ -142,7 +145,7 @@ export function attachFarmPlayer(
 
   document.addEventListener('keydown', event => {
     if (!active || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
-    if (motionKey(event.code)) {
+    if (motionKey(event.code)||(['KeyZ','KeyX'].includes(event.code)&&!Object.values(bindings).includes(event.code))) {
       event.preventDefault()
       keys.add(event.code)
     }
@@ -240,8 +243,21 @@ export function attachFarmPlayer(
     eyeHeight = T.MathUtils.damp(eyeHeight, height, 18, 1 / 60)
     eye.set(feet.x, floor + eyeHeight, feet.y)
     if (!third) {
+      if(Math.abs(lean)>.001){
+        back.set(Math.cos(heading),0,-Math.sin(heading)).multiplyScalar(Math.sign(lean))
+        ray.set(eye,back)
+        let reach=Math.abs(lean)
+        for(const box of blockers){
+          clearance.copy(box).expandByScalar(.105)
+          if(clearance.containsPoint(eye)){reach=0;break}
+          if(ray.intersectBox(clearance,hit))reach=Math.min(reach,eye.distanceTo(hit))
+        }
+        lean=Math.sign(lean)*reach
+        eye.addScaledVector(back,reach)
+        eye.y-=reach*reach*.34
+      }
       camera.position.copy(eye)
-      camera.rotation.set(pitch, heading, 0, 'YXZ')
+      camera.rotation.set(pitch, heading, options.viewLocked?.()?0:-lean*.36, 'YXZ')
       return
     }
     const distance = crouch ? 2.1 : 3.2
@@ -270,6 +286,13 @@ export function attachFarmPlayer(
     if (stamina <= 0) sprintLocked = true
     if (stamina > 22) sprintLocked = false
     const running = wantsSprint && moving && !low && !sprintLocked
+    if(!active||third||frozen||options.viewLocked?.())lean=0
+    else {
+      const held=(code:string)=>Number(keys.has(code)&&!Object.values(bindings).includes(code))
+      const side=running?0:held('KeyX')-held('KeyZ')
+      lean=T.MathUtils.damp(lean,side*.38,14,dt)
+      if(!side&&Math.abs(lean)<.001)lean=0
+    }
     if (running) {
       stamina = floor< -2?100:Math.max(0, stamina - dt * 16)
       regenDelay = .85

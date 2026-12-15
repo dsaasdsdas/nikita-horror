@@ -107,6 +107,7 @@ export function attachNight(options: {
   shift:number
   seed:number
   fixed:boolean
+  canSpeak:()=>boolean
   footCaption:(person:string,side:string)=>void
   hints?:()=>boolean
   lastDeath?:number
@@ -330,6 +331,8 @@ export function attachNight(options: {
   const navStart = position(layout.start)
   let nav: ReturnType<typeof makeNavigation>
   let phase: Phase = 'idle'
+  let quietWalk=0
+  let memoryPlayed=false
   let brain: Brain = 'patrol'
   let deadline = 0
   let stunnedUntil = 0
@@ -1668,6 +1671,15 @@ export function attachNight(options: {
       updateHunter(dt,now)
       if(!ending)updatePack(dt,now)
       const chasing=brain==='chase'||pack.some(a=>a.chasing)
+      if(!memoryPlayed&&!ending){
+        const calm=!chasing&&!hiddenAt&&!depart&&!rescue&&brain==='patrol'&&now>feedbackUntil&&
+          speed<3&&horizontal(feet(),actor.position)>10&&!options.voice?.busy()&&options.canSpeak()
+        quietWalk=calm?quietWalk+dt:Math.max(0,quietWalk-dt)
+        if(quietWalk>=5){
+          memoryPlayed=true
+          options.voice?.hero(12+options.seed%5)
+        }
+      }
       if(chasing!==chaseActive){
         if(!chasing)quietUntil=now+5500
         chaseActive=chasing
