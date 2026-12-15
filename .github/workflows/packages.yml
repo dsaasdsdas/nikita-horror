@@ -1,0 +1,73 @@
+name: Package game
+on:
+  push:
+    branches: ['publish/*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and verify
+        run: |
+          set -eu
+          git checkout --detach HEAD^
+          N=$(node -p "require('./package.json').version.split('.')[0]")
+          test "$GITHUB_REF_NAME" = "publish/$N"
+          echo "N=$N" >> "$GITHUB_ENV"
+          npm ci
+          node scripts/vision16.mjs
+          node scripts/forest19.mjs
+          node scripts/route13.mjs
+          node scripts/relay141.mjs
+          npm run build
+          (cd dist && zip -qr "../Nikita-$N-Web.zip" .)
+          VITE_ADMIN=1 npm run build
+          python3 desktop/build.py
+          mv NIKITA-Admin-x64.zip "Nikita-$N-Windows.zip"
+          git archive -o "Nikita-$N-Source.zip" HEAD
+          for f in Nikita-*.zip; do unzip -tq "$f"; done
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$N" Nikita-*.zip REPORT"$N".md IPHONE.md IDEAS18.md screenshots/v"$N"/breath.mp3 --target "$(git rev-parse HEAD)" --title "NIKITA HORROR $N" --notes "[Установить на iPhone через Safari](https://dsaasdsdas.github.io/nikita-horror/) · [Инструкция](https://github.com/$GITHUB_REPOSITORY/blob/v$N/IPHONE.md). Android APK с тестовой подписью может потребовать переустановки с потерей локальных данных. Windows x64 — распакуйте весь архив и запустите Nikita$N/NIKITA-Admin.exe. Админка открывается по F8. Web — для сайта с HTTPS. [Отчёт и скриншоты](https://github.com/$GITHUB_REPOSITORY/blob/v$N/REPORT$N.md)."
+
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: |
+          git checkout --detach HEAD^
+          npm ci
+          npm run build
+          mkdir -p android/app/src/main/assets
+          cp -r dist/. android/app/src/main/assets/
+          gradle -p android assembleRelease
+          N=$(node -p "require('./package.json').version.split('.')[0]")
+          echo "N=$N" >> "$GITHUB_ENV"
+          cp android/app/build/outputs/apk/release/app-release.apk "Nikita-$N-Android.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "Nikita-$N-Android.apk"
+      - name: Attach verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$N" "Nikita-$N-Android.apk"
