@@ -1,0 +1,24 @@
+name: Attach v20 recording sheets
+on:
+  push:
+    branches: ['publish/20-voices']
+    paths: ['recording/**','.github/workflows/voices20.yml']
+permissions:
+  contents: write
+jobs:
+  sheets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check archive and upload only new attachments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          unzip -tq recording/Nikita-20-Voices.zip
+          for name in Nikita-20-Nikita.txt Nikita-20-Voices.txt Nikita-20-Voices.csv; do
+            unzip -p recording/Nikita-20-Voices.zip "Nikita-20-Voices/$name" | cmp - "recording/$name"
+          done
+          gh release upload v20 recording/Nikita-20-Voices.zip recording/Nikita-20-Voices.txt recording/Nikita-20-Nikita.txt recording/Nikita-20-Voices.csv
