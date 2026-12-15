@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {farmForecast} from './farm-weather'
 import {board} from './forest14'
 
 const names=['Ясно','Туман','Дождь']
@@ -8,10 +9,11 @@ const roofs=[
  [[4,13.2,1.9,1.55],[-10,12,3.3,2.8],[-8,5,3,2],[5,-2,3,2],[9,9,3,2]],
  [[13,-9,3.4,2.5],[13,0,2.5,2.5],[-10,1,1.8,1.8],[-15,1,1.8,1.8]]
 ]
-export function outdoors(level:number,scene:T.Scene,low:boolean){
+export function outdoors(level:number,scene:T.Scene,low:boolean,weatherSeed?:number){
  let seed=3151
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
- const start=Math.floor(Math.random()*3)
+ const farm=level===1?farmForecast(weatherSeed):undefined
+ const start=farm?.phase??Math.floor(Math.random()*3)
  scene.name=names[start]
  const sky=scene.fog instanceof T.Fog?scene.fog:null
  const clear=sky?.color.clone()??new T.Color(0x192934)
@@ -23,6 +25,7 @@ export function outdoors(level:number,scene:T.Scene,low:boolean){
    do{x=random()*46-23;z=random()*32-16}while(roofs[level].some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d))
    drops.setMatrixAt(i,new T.Matrix4().makeRotationY(i*2.4).setPosition(x,random()*16-8,z))
  }
+ drops.visible=false
  scene.add(drops)
  const wood=new T.MeshLambertMaterial({color:0x735038}),iron=new T.MeshLambertMaterial({color:0x333e40})
  const light=new T.MeshBasicMaterial({color:0xffba57})
@@ -162,7 +165,9 @@ export function outdoors(level:number,scene:T.Scene,low:boolean){
      horizon.visible=p.y>6
      if(horizon.visible)horizon.material.opacity=.72+.27*Math.sin(elapsed*3.1)
    }
-   const cycle=elapsed/92,phase=(start+Math.floor(cycle))%3,next=(phase+1)%3
+   farm?.advance(dt)
+   const cycle=farm?.progress()??elapsed/92
+   const phase=farm?.phase??(start+Math.floor(cycle))%3,next=farm?.next??(phase+1)%3
    const blend=T.MathUtils.smoothstep(cycle%1,.78,1)
    const mix=(id:number)=>(phase===id?1-blend:0)+(next===id?blend:0)
    const wet=mix(2),fog=mix(1)

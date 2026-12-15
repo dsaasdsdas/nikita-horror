@@ -4,7 +4,7 @@ import * as T from 'three'
 import {sign} from './cycle'
 import {createNikita,animateWalk} from './characters'
 
-export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.WebGLRenderer,volume:()=>number,skin:number){
+export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.WebGLRenderer,volume:()=>number,skin:number,weatherSeed?:number){
  const dark=new T.MeshLambertMaterial({color:0x233434}),rust=new T.MeshLambertMaterial({color:0xa94e29})
  const glow=new T.MeshBasicMaterial({color:0xffae55})
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,solid=false)=>{
@@ -13,7 +13,7 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
    if(solid)blocks.push(new T.Box3().setFromObject(o))
    return o
  }
- const weather=level<4?outdoors(level,scene,matchMedia('(pointer:coarse)').matches):undefined
+ const weather=level<4?outdoors(level,scene,matchMedia('(pointer:coarse)').matches,weatherSeed):undefined
  const forest=level===3
  let tuning=false,heard=false,broken=0
  const staticSound=forest?new Audio(import.meta.env.BASE_URL+'assets/audio/static13.mp3'):undefined

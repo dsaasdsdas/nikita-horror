@@ -772,7 +772,7 @@ async function boot() {
   const farm = level === 1 ? (await import('./farm')).createFarm() : undefined
   const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):level===3?m.forest(seed):m.coast())
   const map = farm ?? other!
-  const kit13=fieldKit(level,map.scene,map.blockers,renderer,()=>settings.effectsOn?settings.effects*settings.volume:0,wallet.skin)
+  const kit13=fieldKit(level,map.scene,map.blockers,renderer,()=>settings.effectsOn?settings.effects*settings.volume:0,wallet.skin,settings.daily||manual>0?seed:undefined)
   if(level<4)find('briefing').querySelector('h2')!.textContent+=' · '+map.scene.name
   batchScenery(map.scene)
   if(level<4)meadow(map.scene,map.blockers,!!farm,level===3)
