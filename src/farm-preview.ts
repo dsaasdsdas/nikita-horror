@@ -1,3 +1,4 @@
+import {records} from './records'
 import {forestWolf} from './vision'
 import {displays} from './showcase'
 import {fieldKit} from './echo13'
@@ -61,7 +62,12 @@ const clamp = (value: unknown, fallback: number, low: number, high: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback
 const actionIds=['sprint','crouch','dart','decoy','discard']
 const validOrder=Array.isArray(stored.actionOrder)&&stored.actionOrder.length===actionIds.length&&actionIds.every(id=>stored.actionOrder.includes(id))
+const book=records(stored.records)
 const settings = {
+  vertical:clamp(stored.vertical,1,.4,2),fov:clamp(stored.fov,67,55,90),
+  autoRun:stored.autoRun===true,clock23:stored.clock23===true,
+  reticle:clamp(stored.reticle,5,3,12),ring:stored.ring===true,mint:stored.mint===true,
+  third23:stored.third23===true,
   actionOrder:(validOrder?stored.actionOrder:[...actionIds]) as string[],
   profile: (typeof stored.profile==='string'&&Object.hasOwn(profiles, stored.profile) ? stored.profile : coarse ? 'Low' : 'High') as keyof typeof profiles,
   nightmare:stored.nightmare===true,
@@ -136,7 +142,7 @@ const controls = Object.entries({
 function save() {
   try {
     const payload=JSON.stringify({
-      ...settings, introSeen, completed, wallet, currentNight,
+      ...settings, records:book.data, introSeen, completed, wallet, currentNight,
       notes: notesFound.flatMap((found, index) => found ? [index] : []),
       perfect: perfectNights, tokens, history:logbook.save(),
     })
@@ -155,7 +161,7 @@ root.innerHTML = `
   <canvas id="farm-view" tabindex="0" aria-label="Игровая сцена от первого лица"></canvas>
   <div class="night-falloff" aria-hidden="true"></div>
   <header class="farm-hud" hidden>
-    <div><h1>Ночь ${level}. ${names[level - 1]}</h1><p id="night-timer"></p><p id="inventory"></p><p id="shelter-way" style="color:#85ffbe;font-weight:bold" hidden></p><p id="cargo" hidden></p></div>
+    <div><h1>Ночь ${level}. ${names[level - 1]}</h1><p id="clock23-time" hidden></p><p id="night-timer"></p><p id="inventory"></p><p id="shelter-way" style="color:#85ffbe;font-weight:bold" hidden></p><p id="cargo" hidden></p></div>
     <div class="farm-options">
       <output id="telemetry" aria-label="Частота кадров и интервал кадра"></output>
       <canvas id="night-map" width="150" height="100" aria-label="Карта местности"></canvas>
@@ -182,6 +188,7 @@ root.innerHTML = `
   <div class="farm-touch" aria-label="Сенсорное управление">
     <div id="stick-zone"><button id="joystick" aria-label="Движение"><span></span></button></div>
     <button id="pause-touch" aria-label="Пауза и настройки"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7" stroke-width="3"/><circle cx="12" cy="12" r="2"/><path stroke-width="3" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg></button>
+    <button id="rear23" aria-label="Удерживай, чтобы оглянуться">↶</button>
     <button id="view" aria-label="Сменить вид">Вид</button>
     <div class="farm-actions">
       <button id="sprint">Бег</button><button id="crouch" aria-label="Присесть" aria-pressed="false">Сесть</button>
@@ -255,6 +262,7 @@ root.innerHTML = `
         <p id="control-hint"  class="farm-keyboard"></p>
         <p class="farm-gestures">Слева движение, справа обзор. ${level===3?'После подготовки время не ограничено.':'Кнопка «Атака» использует найденный заряд.'}</p>
         <p id="load-status" role="status">Подготовка локации…</p>
+        <label><input type="checkbox" id="practice23"> Тренировка без охоты, таймера и наград</label>
         <button id="enter-farm" disabled>Начать ночь</button>
       </div>
       <div id="result" hidden>
@@ -267,6 +275,17 @@ root.innerHTML = `
       </div>
       <form id="settings" hidden>
         <header class="settings20"><h2>Настройки</h2><button type="submit">Готово</button></header>
+        <details class="prefs20" id="book23"><summary>Достижения и статистика</summary><section id="medals23"></section></details>
+        <details class="prefs20"><summary>Камера и прицел</summary>
+          <small>Удерживай R или ↶, чтобы оглянуться на бегу. Вид от третьего лица запоминается.</small>
+          <label>Угол обзора <input id="fov" type="range" min="55" max="90"></label>
+          <label>Чувствительность по вертикали <input id="vertical" type="range" min=".4" max="2" step=".05"></label>
+          <label>Размер прицела <input id="reticle" type="range" min="3" max="12"></label>
+          <label>Прицел кольцом <input id="ring" type="checkbox"></label>
+          <label>Мятный прицел <input id="mint" type="checkbox"></label>
+          <label>Секундомер <input id="clock23" type="checkbox"></label>
+          <label>Бег при полном наклоне джойстика вперёд <input id="autoRun" type="checkbox"></label>
+        </details>
         <details class="prefs20"><summary>Управление и доступность</summary>
           <label>Сторона шагов искателя <input id="captions" type="checkbox"></label>
           <label>Джойстик справа <input id="leftHand" type="checkbox"></label>
@@ -474,11 +493,14 @@ function setProfile(value: keyof typeof profiles) {
   applyProfile()
 }
 menuProfile.addEventListener('change', () => setProfile(menuProfile.value as keyof typeof profiles))
-for (const key of ['opacity','breath','steps','volume', 'music', 'voices', 'effects', 'ambient', 'mouse', 'touch', 'touchSize'] as const) {
+find('book23').addEventListener('toggle',()=>book.show(find('medals23')))
+root.style.setProperty('--sight23',settings.reticle+'px')
+for (const key of ['vertical','reticle','fov','opacity','breath','steps','volume', 'music', 'voices', 'effects', 'ambient', 'mouse', 'touch', 'touchSize'] as const) {
   const input = find<HTMLInputElement>(key)
   input.value = String(settings[key])
   input.addEventListener('input', () => {
     settings[key] = input.valueAsNumber
+    root.style.setProperty('--sight23',settings.reticle+'px')
     root.style.setProperty('--opacity',String(settings.opacity))
     root.style.setProperty('--touch-size', String(settings.touchSize))
     applyAudioVolumes()
@@ -581,7 +603,7 @@ nightmare.onchange=()=>{settings.nightmare=nightmare.checked;settings.daily=fals
 const daily=find<HTMLInputElement>('daily')
 daily.checked=settings.daily
 daily.onchange=()=>{settings.daily=daily.checked;settings.nightmare=false;save();sessionStorage.removeItem('layout20');location.reload()}
-for(const key of ['captions','leftHand','doubleRun','hints','gentle'] as const){
+for(const key of ['ring','mint','autoRun','clock23','captions','leftHand','doubleRun','hints','gentle'] as const){
  const box=find<HTMLInputElement>(key)
  box.checked=settings[key]
  const update=()=>{settings[key]=box.checked;root.classList.toggle(key==='doubleRun'?'double-run':key,box.checked)}
@@ -863,6 +885,8 @@ async function boot() {
     return ray.intersectObjects(occluders, false).length === 0
   }
 
+  let practice=false,seconds23=0
+  const timer23=find('clock23-time')
   function finish(win: boolean, message: string, skipped = false) {
     clips.get('asya')?.pause()
     kit13.stop();radio.stop();for(const [id,s] of clips)if(id!=='loss')s.pause()
@@ -883,6 +907,13 @@ async function boot() {
     root.querySelector<HTMLElement>('.night-bars')!.hidden = true
     prompt.hidden = feedback.hidden = true
     canvas.classList.remove('drunk')
+    if(practice){
+      find('result-title').textContent='Тренировка завершена'
+      find('result-text').textContent=message+' Прогресс и награды не менялись.'
+      const back=find('result-primary')
+      back.hidden=false;back.textContent='К выбору ночи';back.onclick=()=>location.reload()
+      show(result);return
+    }
     if(!skipped){logbook.finish(win,message,night.hud().health,find('result-text'));save()}
     result.className=win?'':'caught lost-'+level
     let reward=settings.daily&&win&&!skipped?(night.hud().health===2?' · Задание дня выполнено!':' · Задание дня осталось') : ''
@@ -903,6 +934,10 @@ async function boot() {
         if(!started&&!result.hidden)voice.hero(11)
         else voice.stop()
       },120)
+    }
+    if(!skipped){
+      reward+=book.finish(win,level,night.hud().health,message,wallet.fat,settings.nightmare)
+      save()
     }
     if (win && level!==4) {
       completed = Math.max(completed, level)
@@ -1011,11 +1046,11 @@ async function boot() {
     sfx: (name, distance, hunter) => gameAudio.play(name, distance, hunter),
     note: {
       found: notesFound[level - 1],
-      collect: () => { notesFound[level - 1] = true; save() },
+      collect: () => { if(practice)return;notesFound[level - 1] = true; save() },
       open: openNote,
     },
     crateLid: farm?.crate.lid,
-    collect:()=>{tokens++;bonus();save()},
+    collect:()=>{if(practice)return;tokens++;bonus();save()},
     scare: (hunt=false) => {
       if(root.classList.contains('is-scare')||performance.now()-lastFlash<4500)return
       find('hunt-title').hidden=!hunt
@@ -1092,16 +1127,21 @@ async function boot() {
     viewLocked:()=>!!rising, start: layout.start, surfaceAt: farm?underground:other?.surfaceAt, keys: settings.keys,
     avatar,
     get mouse() { return settings.mouse },
+    get vertical(){return settings.vertical},get autoRun(){return settings.autoRun},
     get touch() { return settings.touch },
     onDart: night.useDart,
     onView: () => {
       const third = player.thirdPerson
+      settings.third23=third;save()
       root.classList.toggle('is-third', third)
       feedback.textContent = third ? 'Вид от третьего лица' : 'Вид от первого лица'
       feedback.hidden = false
       window.setTimeout(() => { if (feedback.textContent?.startsWith('Вид от')) feedback.hidden = true }, 1400)
     },
   })
+  const rear=find('rear23')
+  rear.onpointerdown=e=>{e.preventDefault();rear.setPointerCapture(e.pointerId);player.rear(true)}
+  rear.onlostpointercapture=()=>player.rear(false)
   let pausedAt=0,freeCursor=false,locked=false
   find('pause-touch').onclick=pauseSettings
   const quit=find('quit-night')
@@ -1120,7 +1160,7 @@ async function boot() {
       night.extendPause(diff);kit13.resume();if(rising)rising+=diff
       resetTiming();pausedAt=0;freeCursor=false;resumeNight=undefined
       overlay.hidden=true;quit.hidden=true;root.classList.remove('paused')
-      player.start(!coarse)
+      player.start(!coarse&&!player.thirdPerson)
     }
   }
   window.addEventListener('keydown',e=>{
@@ -1215,7 +1255,9 @@ async function boot() {
       }
       const retry=sessionStorage.getItem('retry11')
       sessionStorage.removeItem('retry11')
-      night.start()
+      practice=find<HTMLInputElement>('practice23').checked
+      night.start(practice)
+      if(settings.third23&&!player.thirdPerson)player.toggleView()
       gameAudio.start()
       gameAudio.play('click')
       gameAudio.ambientStart(level)
@@ -1226,7 +1268,7 @@ async function boot() {
       inventoryPanel.hidden = false
       root.querySelector<HTMLElement>('.night-bars')!.hidden = false
       root.classList.add('is-playing')
-      player.start(!coarse)
+      player.start(!coarse&&!player.thirdPerson)
       if(level<=2&&!retry){
         player.look(level===1?-.75:0,0);rising=performance.now();player.freeze(true);root.classList.add('rising')
       }
@@ -1405,6 +1447,7 @@ async function boot() {
     if (started) {
       const dt = Math.min(elapsed / 1000, .05)
       farm?.animateHerd(now * .001)
+      if(camera.fov!==settings.fov){camera.fov=settings.fov;camera.updateProjectionMatrix()}
       player.update(dt)
       flightTime+=Math.min(.32,elapsed/1000)
       fly?.(flightTime,player.feet())
@@ -1507,6 +1550,10 @@ async function boot() {
         find('health-fill').style.width = (state.health / 2 * 100) + '%'
         find('health-text').textContent = String(state.health)
       }
+      seconds23+=elapsed/1000
+      timer23.hidden=!settings.clock23
+      if(settings.clock23)timer23.textContent='⏱ '+Math.floor(seconds23/60)+':'+(seconds23%60).toFixed(1).padStart(4,'0')
+      if(!practice)book.tick(elapsed/1000,player.feet(),state.hidden,state.chaseActive,player.sprinting,state.health)
       logbook.tick(elapsed/1000,player.feet(),state.health)
       if(!wasLow&&player.crouching)gameAudio.play('cloth')
       wasLow=player.crouching
@@ -1516,6 +1563,7 @@ async function boot() {
       if(level===2&&scene.userData.ship!==passedShip&&scene.userData.ship!==undefined){
         passedShip=scene.userData.ship;if(passedShip)gameAudio.play('horn')
       }
+      if(player.stamina<=0)night.exhausted()
       gameAudio.breathe(player.stamina)
       const stamina = Math.round(player.stamina)
       if (find('stamina-text').textContent !== String(stamina)){
@@ -1599,7 +1647,7 @@ if(import.meta.env.PROD&&'serviceWorker' in navigator&&location.protocol.startsW
      const sw=navigator.serviceWorker.controller
      if(!sw)return
      const channel=new MessageChannel()
-     channel.port1.onmessage=e=>{if(e.data===22)find('ready20').textContent='Можно играть без сети · v22';channel.port1.close()}
+     channel.port1.onmessage=e=>{if(e.data===23)find('ready20').textContent='Можно играть без сети · v23';channel.port1.close()}
      sw.postMessage('offline-status',[channel.port2])
    }catch{find('ready20').textContent='Не удалось проверить кэш'}
  }

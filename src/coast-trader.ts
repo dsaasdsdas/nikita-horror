@@ -39,9 +39,12 @@ export function trader(scene:T.Scene){
    piece(scene,4+s*.316,1.002,13.368,.136,.112,.16,skin)
  }
  const target=new T.Vector3(4,1.37,13.8)
- let cursor=0,until=0
+ let cursor=0,until=0,visits=0,near=false
  return {
    tick(t:number,p:T.Vector3){
+     const distance=Math.hypot(p.x-4,p.z-13.8)
+     if(!near&&distance<2.1){near=true;visits++;cursor=0}
+     if(distance>3.7)near=false
      head.rotation.y=T.MathUtils.clamp(Math.atan2(4-p.x,13.97-p.z),-.62,.62)
      head.rotation.x=.06*Math.sin(t*2.7)+(p.z>12&&p.z<13.55?.13:0)
      jaw.position.y=-.216-(performance.now()<until?.018*(1+Math.sin(t*29)):0)
@@ -49,7 +52,7 @@ export function trader(scene:T.Scene){
    action(aim:(point:T.Vector3,d:number,r:number)=>boolean,say:(s:string)=>void){
      if(!aim(target,2.25,.84))return
      return {label:cursor?'Продолжить разговор':'Поговорить с барыгой',act(){
-       const line=talk[cursor];say(line)
+       const line=cursor===0&&visits>1?'Барыга: Опять ты? За консультацию два ЖИРтона. Да шучу я, заходи.':cursor===talk.length-1?'Барыга: Если на кассе пробьют три нуля, не бери чек. Опять в этой ночи застрянешь.':talk[cursor];say(line)
        until=line.startsWith('Барыга')?performance.now()+Math.min(3800,line.length*61):0
        cursor=(cursor+1)%talk.length
      }}

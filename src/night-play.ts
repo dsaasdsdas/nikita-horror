@@ -12,6 +12,29 @@ import * as T from 'three'
 import { makeNavigation, type Bounds, type WalkSurface } from './night-navigation'
 import { createHunterModel } from './characters'
 
+const thoughts=[
+ 'Блять, я вообще за хлебом вышел.',
+ 'Ну всё, Никита, приехали.',
+ 'А можно обратно в меню?',
+ 'Я, конечно, спортсмен, но не настолько.',
+ 'У меня стамина закончилась, а у этой твари подписка на бесконечность.',
+ 'Да где этот ебаный ключ?',
+ 'Тихо, тихо, тихо... Я мебель.',
+ 'Я щас реально домой позвоню.',
+ 'Ну нахуй этот сельский туризм.',
+ 'Керил, если ты это устроил, я тебя запомнил.',
+ 'А ведь мог сейчас дома лежать.',
+ 'Чё я вообще в лесу забыл?',
+ 'О, бесплатное. Забираем.',
+ 'Сука, я сам себя испугался.',
+ 'Да хорош уже за мной бегать, я занят.',
+ 'Интересно, а тут Яндекс Такси работает?',
+ 'Всё, после этого случая я устраиваюсь на работу.',
+ 'Тимофен, какой нахуй зал, я и так набегался.',
+ 'Ну давай, заводись, родная.',
+ 'Если я отсюда выберусь, больше никогда не буду соглашаться на ваши идеи.'
+]
+
 const alfaParts = ['Рама', 'Двигатель', 'Колёса', 'Руль', 'Бак', 'Свеча зажигания'] as const
 type Point = readonly [number, number, number?]
 export type HidingSpot = { x: number, z: number, y?: number, face?: number, viewYaw?: number, label: string, crate?: boolean }
@@ -358,6 +381,14 @@ export function attachNight(options: {
     }
     return circuit.pop()??0
   }
+  const used=new Set<number>()
+  let nextThought=0
+  function thought(i:number,now:number){
+    if(used.has(i)||now<nextThought||now<feedbackUntil||!options.canSpeak())return
+    used.add(i);nextThought=now+38000
+    notify('Никита · '+thoughts[i],now)
+    feedbackUntil=now+Math.max(3000,thoughts[i].length*60)
+  }
   let hp = 2
   let rounds = 0
   let key = false
@@ -445,6 +476,8 @@ export function attachNight(options: {
       lightEvent = undefined
     }
     if (silhouette) {
+      silhouette.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
+      silhouetteMaterial?.dispose()
       scene.remove(silhouette)
       silhouette = undefined
       silhouetteMaterial = undefined
@@ -475,10 +508,12 @@ export function attachNight(options: {
     }
     if (silhouette) return
     const from = feet()
+    camera.getWorldDirection(forward)
     const ahead = layout.patrol.filter(point => {
       const target = position(point)
       const distance = horizontal(from, target)
-      return distance > 5 && distance < 15 && Math.abs(target.y - from.y) < 1.6
+      const facing=target.clone().sub(from).normalize().dot(forward)
+      return facing>.44&&facing<.88&&distance>5&&distance<15&&Math.abs(target.y-from.y)<1.6&&visible(eye(),target.setY(target.y+1.5))
     })
     if (!ahead.length) { options.sfx?.('distant_step'); return }
     const spot = position(ahead[Math.floor(Math.random() * ahead.length)])
@@ -650,7 +685,10 @@ export function attachNight(options: {
     return lookingAt(focus, 2.85, .42)
   }
 
-  function start() {
+  let training=false
+  function start(practice=false) {
+    training=practice
+    if(training)removed=true
     if (phase !== 'idle') return
     nav = makeNavigation(layout.bounds, level===2?options.blockers.concat(shelter):options.blockers, navStart, options.surfaceAt)
     if(level===1){
@@ -787,7 +825,7 @@ export function attachNight(options: {
     group.visible = true
     deadline = performance.now() + (level===1?29200:level===3&&!options.nightmare?45000:20000)
     phase = 'preparing'
-
+    if(training)beginHunt(performance.now())
   }
 
   function hide(spot: HidingSpot) {
@@ -939,7 +977,7 @@ export function attachNight(options: {
       if(won===undefined)return
       options.sfx?.('crate_open')
       if(won){coinCount++;options.voice?.hero(1);options.collect();playSound(988,.45)}
-      progress();notify(won?'Жетон добавлен в коллекцию':'Внутри только пыль…')
+      progress();notify(won?(training?'Тренировка · жетон не начисляется':'Никита · '+thoughts[12]+' Жетон добавлен в коллекцию'):'Внутри только пыль…')
       noise(chest.target,10,performance.now())
     }}
     if(layout.tide){
@@ -1058,9 +1096,9 @@ export function attachNight(options: {
       if(tractorStage===1)return {label:'Найти ключ зажигания',act(){highlight(ignition.position);notify('У южной двери мастерской, на щитке снаружи.')}}
       if(tractorStage===2)return {label:'Запустить двигатель',act(){
         tractorStage=3;warmUntil=performance.now()+12000;progress()
-        options.sfx?.('engine');noise(feet(),42,performance.now());notify('Двигатель шумит. Продержись 12 секунд и вернись за руль.')
+        options.sfx?.('engine');noise(feet(),42,performance.now());notify('Никита · '+thoughts[18]+' Двигатель шумит. Продержись 12 секунд и вернись за руль.')
       }}
-      if(performance.now()<warmUntil)return {label:'Прогрев · '+Math.ceil((warmUntil-performance.now())/1000)+' с',act(){}}
+      if(performance.now()<warmUntil)return {label:'Прогрев · '+Math.ceil((warmUntil-performance.now())/1000)+' с',act(){notify('Пока двигатель греется, отойди от трактора.')}}
       return {label:'Уехать на тракторе',act(){options.sfx?.('engine');end(true,'Никита выбрался с фермы на тракторе.')}}
     }
     for (const extra of extras) {
@@ -1152,10 +1190,11 @@ export function attachNight(options: {
     }
     sight.copy(exit).y += .95
     if (lookingAt(sight, 2.55, .85)) {
+      if(training&&level===1&&!key)return {label:'Взять учебный ключ',act(){key=true;notify('Учебный ключ получен. Открой замок.')}}
       if(level===1&&key&&!releaseAt)return {label:'Открыть замок калитки',act(){
         releaseAt=performance.now()+4000;noise(exit,24,performance.now());notify('Замок заедает. Через 4 секунды подними засов.')
       }}
-      if(level===1&&key&&performance.now()<releaseAt)return {label:'Замок заедает…',act(){}}
+      if(level===1&&key&&performance.now()<releaseAt)return {label:'Замок заедает…',act(){notify('Дождись щелчка замка.')}}
       return { label: key ? 'Открыть выход' : 'Выход заперт', act() {
         if (!huntStarted) { notify('Охота ещё не началась.'); return }
         if (!key) {
@@ -1519,7 +1558,7 @@ export function attachNight(options: {
     if (phase !== 'preparing') return
     progress()
     phase = 'playing'
-    deadline = level===3?Infinity:now + Math.max(180000,600000-options.shift*35000)
+    deadline = training||level===3?Infinity:now + Math.max(180000,600000-options.shift*35000)
     actor.visible = !removed
     patrol = waypoint()
     lastKnown.copy(position(layout.patrol[patrol]))
@@ -1612,7 +1651,7 @@ export function attachNight(options: {
       const message=layout.relay?.hint(feet())||q?.hint||'Ищи золотое кольцо.'
       notify(message,now);feedbackUntil=now+5300;progress()
     }
-    if (phase === 'preparing') {
+    if (!training&&phase === 'preparing') {
       const remaining = Math.ceil((deadline - now) / 1000)
       if (remaining <= 5 && remaining > 0 && remaining !== lastCountdown) {
         lastCountdown = remaining
@@ -1690,6 +1729,15 @@ export function attachNight(options: {
           options.voice?.hero(12+options.seed%5)
         }
       }
+      if(!ending&&!depart&&!rescue&&!safe()&&feet().y>=0){
+        if(chasing&&!chaseActive)thought(14,now)
+        else if(hiddenAt)thought(6,now)
+        else if(!chasing&&now>=nextThought&&now>feedbackUntil&&Math.random()<dt*.026){
+          const pool=[0,1,2,3,7,9,10,13,15,16,17,19,...(level===3?[11]:level===1?[5,8]:[])]
+          const choices=pool.filter(i=>!used.has(i))
+          if(choices.length)thought(choices[Math.floor(Math.random()*choices.length)],now)
+        }
+      }
       if(chasing!==chaseActive){
         if(!chasing)quietUntil=now+5500
         chaseActive=chasing
@@ -1705,8 +1753,13 @@ export function attachNight(options: {
       lightEvent = undefined
     }
     if (silhouette) {
+      camera.getWorldDirection(forward)
+      direction.copy(silhouette.position).sub(eye());direction.y=0
+      if(direction.normalize().dot(forward)>.94)silhouetteUntil=Math.min(now+100,silhouetteUntil)
       const left = silhouetteUntil - now
       if (left <= 0) {
+        silhouette.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
+        silhouetteMaterial?.dispose()
         scene.remove(silhouette)
         silhouette = undefined
         silhouetteMaterial = undefined
@@ -1760,7 +1813,7 @@ export function attachNight(options: {
       state: (index < questIndex ? 'installed' : has('quest_' + step.id) ? 'carried' : 'missing') as 'installed' | 'carried' | 'missing',
     }))
     return {
-      timer: depart?'Отходим от берега':rescue?(now-called<6000?'Катер подходит':'К причалу № 1 · сесть на катер')+' · '+remaining+' с':level===3&&phase==='playing'?'Радиомаяк · '+((layout.relay?.stage()??0)+1)+'/9':(phase === 'preparing' ? 'Подготовка ' : '') +
+      timer: training?'Тренировка · без наград':depart?'Отходим от берега':rescue?(now-called<6000?'Катер подходит':'К причалу № 1 · сесть на катер')+' · '+remaining+' с':level===3&&phase==='playing'?'Радиомаяк · '+((layout.relay?.stage()??0)+1)+'/9':(phase === 'preparing' ? 'Подготовка ' : '') +
         Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0'),
       quick,
       selected,
@@ -1776,8 +1829,8 @@ export function attachNight(options: {
       cargo: entries.filter(slot => slot.state !== 'missing').map(slot =>
         slot.name + (slot.state === 'installed' ? ' ✓' : ' ↑')),
       slots: entries,
-      hidden: Boolean(hiddenAt),crateView:hiddenAt?.crate,
-      countdown: phase === 'preparing' && remaining > 0 ? remaining : 0,
+      chaseActive,hidden: Boolean(hiddenAt),crateView:hiddenAt?.crate,
+      countdown: !training&&phase === 'preparing' && remaining > 0 ? remaining : 0,
       darts: rounds,
       hasKey: key,
       feedback: now < feedbackUntil ? feedback : '',
@@ -1788,6 +1841,7 @@ export function attachNight(options: {
   }
 
   return {
+    exhausted(){if(!training&&!ending&&!hiddenAt)thought(4,performance.now())},
     keypad(){
       if(hiddenAt||ending||(phase!=='preparing'&&phase!=='playing'))return
       return layout.relay?.panel(feet(),lookingAt,notify,id=>options.sfx?.(id))
@@ -1816,6 +1870,7 @@ export function attachNight(options: {
       nextAttack=shift(nextAttack)
       nextHint=shift(nextHint)
       quietUntil=shift(quietUntil);nextMutter=shift(nextMutter)
+      nextThought=shift(nextThought)
       nextAmbient=shift(nextAmbient)
       nextRoute=shift(nextRoute)
       nextPatrol=shift(nextPatrol)

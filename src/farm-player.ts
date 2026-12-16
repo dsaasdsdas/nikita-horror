@@ -10,6 +10,8 @@ export type PlayerOptions = {
   surfaceAt?: (x: number, z: number, height: number) => number | undefined
 
   mouse: number
+  vertical:number
+  autoRun:boolean
   touch: number
   keys: typeof defaultKeys
   avatar?: CharacterRig
@@ -39,6 +41,7 @@ export function attachFarmPlayer(
   const hit = new T.Vector3()
   let lean=0
   const clearance=new T.Box3()
+  let rear=false,sprinting=false
   let heading = -.3
   let pitch = 0
   let active = false
@@ -111,6 +114,7 @@ export function attachFarmPlayer(
 
   function reset() {
     lastPush=-Infinity;quickRun=pushed=false
+    rear=false
     keys.clear()
     lean=0
     stick.set(0, 0)
@@ -121,7 +125,7 @@ export function attachFarmPlayer(
 
   function rotate(dx: number, dy: number, sensitivity: number) {
     heading = (heading - dx * sensitivity) % (Math.PI * 2)
-    pitch = T.MathUtils.clamp(pitch - dy * sensitivity, -1.48, 1.48)
+    pitch = T.MathUtils.clamp(pitch - dy * sensitivity * options.vertical, -1.48, 1.48)
   }
 
   function lockMouse() {
@@ -145,7 +149,7 @@ export function attachFarmPlayer(
 
   document.addEventListener('keydown', event => {
     if (!active || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
-    if (motionKey(event.code)||(['KeyZ','KeyX'].includes(event.code)&&!Object.values(bindings).includes(event.code))) {
+    if (motionKey(event.code)||(['KeyZ','KeyX','KeyR'].includes(event.code)&&!Object.values(bindings).includes(event.code))) {
       event.preventDefault()
       keys.add(event.code)
     }
@@ -239,6 +243,7 @@ export function attachFarmPlayer(
   }
 
   function placeCamera() {
+    const yaw=heading+(!frozen&&(rear||keys.has("KeyR")&&!Object.values(bindings).includes("KeyR"))?Math.PI:0)
     const height = crouch ? .96 : 1.49
     eyeHeight = T.MathUtils.damp(eyeHeight, height, 18, 1 / 60)
     eye.set(feet.x, floor + eyeHeight, feet.y)
@@ -257,11 +262,11 @@ export function attachFarmPlayer(
         eye.y-=reach*reach*.34
       }
       camera.position.copy(eye)
-      camera.rotation.set(pitch, heading, options.viewLocked?.()?0:-lean*.36, 'YXZ')
+      camera.rotation.set(pitch, yaw, options.viewLocked?.()?0:-lean*.36, 'YXZ')
       return
     }
     const distance = crouch ? 2.1 : 3.2
-    back.set(Math.sin(heading) * Math.cos(pitch), -Math.sin(pitch), Math.cos(heading) * Math.cos(pitch))
+    back.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
     ray.set(eye, back)
     let reach = distance
     for (const box of blockers) {
@@ -270,14 +275,14 @@ export function attachFarmPlayer(
     }
     camera.position.copy(eye).addScaledVector(back, reach)
     camera.position.y = Math.max(camera.position.y, floor + .35)
-    camera.rotation.set(pitch, heading, 0, 'YXZ')
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
   }
 
   function update(dt: number) {
     const low = !frozen && (touchLow || keys.has(bindings.crouch) || (bindings.crouch==="ControlLeft"&&keys.has("ControlRight")) ||
       (crouch && blockedAt(feet.x,feet.y,floor,1.49)))
     crouch = low
-    const wantsSprint = !frozen && (quickRun || sprintPointer !== undefined || keys.has(bindings.sprint) ||
+    const wantsSprint = !frozen && ((options.autoRun&&stick.y>.94) || quickRun || sprintPointer !== undefined || keys.has(bindings.sprint) ||
       (bindings.sprint === 'ShiftLeft' && keys.has('ShiftRight')))
     const lateral = frozen ? 0 : Number(keys.has(bindings.right)) - Number(keys.has(bindings.left)) + stick.x
     const forward = frozen ? 0 : Number(keys.has(bindings.forward)) - Number(keys.has(bindings.back)) + stick.y
@@ -285,7 +290,7 @@ export function attachFarmPlayer(
     if(floor< -2)stamina=100
     if (stamina <= 0) sprintLocked = true
     if (stamina > 22) sprintLocked = false
-    const running = wantsSprint && moving && !low && !sprintLocked
+    const running = sprinting = wantsSprint && moving && !low && !sprintLocked
     if(!active||third||frozen||options.viewLocked?.())lean=0
     else {
       const held=(code:string)=>Number(keys.has(code)&&!Object.values(bindings).includes(code))
@@ -327,6 +332,8 @@ export function attachFarmPlayer(
   update(0)
   return {
     update,
+    rear(value:boolean){rear=value},
+    get sprinting(){return sprinting},
     get stamina() { return stamina },
     get thirdPerson() { return third },
     get speed() { return speed },

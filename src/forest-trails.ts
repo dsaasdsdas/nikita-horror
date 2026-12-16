@@ -4,6 +4,7 @@ import {board} from './forest14'
 // Centre lines also define the clearings. The service lane skirts the hatch
 // on the north side and the east fork goes around the receiver.
 export const routes = [
+  [[-18,8],[-20,1],[-20,-6],[-15,-6.5],[-10,-6],[-7,-9],[0,-10]],
   [[0,15],[0,-15]],
   [[0,13],[-5,12],[-10,13.3],[-15,13.3],[-17.8,12],[-18,8]],
   [[-10,13.3],[-9.1,8],[-9,5],[-8,2.25],[-4.5,2.25],[0,4],[13,4],[13,1.6]],
@@ -24,7 +25,7 @@ export const hides=[
 ]
 const timber=[[-5.7,9],[6.2,-.25],[9.4,-4.3],[-4.7,-6.1],[18.8,5]]
 export function clearing(x:number,z:number){
-  return lanes.some(l=>{
+  return (x< -9.5&&x> -21&&z< -4&&z> -12.3)||lanes.some(l=>{
     const a=x-l.x,b=z-l.z,s=Math.sin(l.angle),c=Math.cos(l.angle)
     return Math.abs(a*c-b*s)<1.9&&Math.abs(a*s+b*c)<l.length*.5+1.4
   })||hides.some(h=>Math.abs(x-h.x)<1.6&&Math.abs(z-h.z)<2.5)
@@ -108,6 +109,38 @@ export function forestry(scene:T.Scene,blocks:T.Box3[],cover:T.Box3[]){
       place(leaf,x+.22*Math.cos(a),.37*h,z-.22*Math.sin(a),.21,h,.14,i%2?0x4b6536:0x314d32,-.32-.43*(i%3),a)
     }
   }
+  // West spur. Salvaged mill, open all the way through on both sides.
+  const beams=0x59402c, tin=0x39474a
+  for(const x of [-18.8,-15,-11.2])for(const z of [-10.65,-5.35]){
+    place(wood,x,2,z,.24,4,.24,beams)
+    shield(x,z,.24,.24,4)
+    place(stripe,x,1.42,z,.249,.14,.249,0xc58237)
+    place(wood,x+(x===-11.2?-.52:.52),3.49,z,.14,1.45,.14,beams,x===-11.2?-.78:.78)
+  }
+  for(const z of [-10.65,-5.35])place(wood,-15,3.98,z,8.48,.26,.24,beams)
+  for(const s of [-1,1])for(let i=0;i<16;i++){
+    place(wood,-15+s*2.15,4.59,-11.15+i*.42,4.56,.11,.41,i%3?tin:0x624536,-s*.245)
+  }
+  place(wood,-15,5.17,-8,.31,.16,6.99,tin)
+  board(scene,'ЛЕСОПИЛКА  17',-15,4,-5.14,3.34)
+  for(let i=0;i<11;i++)place(wood,-18.54+i*.33,1.5,-10.65,.31,3,.12,i%2?beams:0x6a4830)
+  shield(-16.9,-10.65,3.62,.12,3)
+  for(const x of [-16.7,-13.3])for(const z of [-8.39,-7.61])place(wood,x,.43,z,.15,.86,.15,tin)
+  place(wood,-15,.9,-8,4.64,.18,1.08,tin)
+  for(let i=0;i<12;i++)place(log,-17+i*.36,1.06,-8,.079,.99,.079,0x909075,Math.PI/2,Math.PI/2)
+  place(log,-15.5,1.44,-8,.32,3.2,.32,beams,Math.PI/2)
+  shield(-15,-8,4.64,1.08,1.72)
+  for(const z of [-8.52,-7.48])place(wood,-13.5,1.59,z,.19,1.4,.15,0x994421)
+  place(wood,-13.5,2.25,-8,.42,.19,1.27,0x994421)
+  place(wood,-13.5,1.67,-7.36,.51,.6,.16,tin)
+  place(stripe,-13.5,1.68,-7.26,.24,.18,.04,0xff9634)
+  const beacon=new T.Mesh(new T.BoxGeometry(.4,.21,.4),new T.MeshBasicMaterial({color:0xffb156}))
+  beacon.position.set(-15,3.57,-5.34);scene.add(beacon)
+  for(let i=0;i<55;i++){
+    const a=i*2.4,x=-19+1.6*Math.cos(a),z=-3+1.24*Math.sin(i*12.7),h=.09+.11*Math.cos(i)**2
+    place(log,x,h/2,z,.027,h,.027,0xe9c89b)
+    place(leaf,x,h,z,.089,.092,.089,i%2?0xa94420:0x99512c)
+  }
   // Broken ridgeline outside the playable boundary.
   for(let i=0;i<74;i++){
     const a=i*2.4,r=26+4*Math.sin(i*17)**2
@@ -122,5 +155,5 @@ export function forestry(scene:T.Scene,blocks:T.Box3[],cover:T.Box3[]){
   const shine=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0x789794}),24)
   for(let i=0;i<24;i++)shine.setMatrixAt(i,new T.Matrix4().makeScale(.08+.27*Math.sin(i)**2,.002,.023).setPosition(3.95+.64*Math.cos(i*8),.014,(i<12?.23:5.52)+i%12*.17))
   scene.add(shine)
-  return (time:number)=>{shine.position.x=.105*Math.sin(time*1.7);shine.position.z=.044*Math.cos(time)}
+  return (time:number)=>{beacon.visible=Math.sin(time*3.2)>-.74;shine.position.x=.105*Math.sin(time*1.7);shine.position.z=.044*Math.cos(time)}
 }

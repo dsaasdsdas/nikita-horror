@@ -349,6 +349,7 @@ function grove(scene:T.Scene,box:Build,solid:(x:number,z:number,w:number,d:numbe
    }
  }
  tick.action=(aim:Aim,say:(s:string)=>void,button:(label:string,act:()=>void)=>Action)=>{
+   if(aim(v(-13.5,1.68,-7.26),2.6,.6))return button('Считать журнал лесопилки',()=>say('Смена 17. Бригаду вывезли. Запись с кодом в багажнике. В бункер за катушкой не спускайся, она в наружном отсеке.'))
    if(aim(v(6,1.3,5.7),2.6,.47))return button(brake?'Отпустить тормоз':'Остановить ветряк',()=>{
      brake=!brake;dial.material=brake?iron:amber;say(brake?'Стрелка упала. В лесу стало тише.':'Ветер снова крутит лопасти.')
    })

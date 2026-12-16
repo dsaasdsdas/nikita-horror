@@ -611,3 +611,14 @@ dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background
 #relay-pad button:active {background:#417658}
 #app:not(.is-playing) #relay-pad, #app:has(dialog[open]) #relay-pad {display:none}
 @media (pointer:fine) {#relay-pad {width:250px} #relay-pad button {display:none}}
+#medals23 {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;padding:8px}
+#medals23 p{grid-column:1/-1;color:#e5c494}
+#medals23 div{padding:9px;color:#b8c5c3;font-size:12px;background:#182125;border-left:2px solid #49595c}
+#medals23 strong{display:block;color:#ede9d8;font-size:14px}
+#medals23 .earned{border-color:#e4b25a;background:#283329}
+#medals23 .earned strong,#clock23-time{color:#ffda8b;font-variant-numeric:tabular-nums}
+#app .farm-reticle{width:var(--sight23);height:var(--sight23);background:currentColor;color:#fff4d8}
+#app.mint .farm-reticle{color:#64ffbc}
+#app.ring .farm-reticle{background:transparent;border:1.5px solid currentColor}
+.farm-touch #rear23{position:fixed;top:max(9px,env(safe-area-inset-top));right:calc(max(12px,env(safe-area-inset-right)) + 112px);width:46px;height:46px;border-radius:50%;padding:0;font:24px system-ui;touch-action:none;pointer-events:auto}
+@media(pointer:coarse){.farm-hud .farm-options{margin-right:166px}}
