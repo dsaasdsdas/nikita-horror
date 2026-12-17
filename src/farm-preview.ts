@@ -1,3 +1,5 @@
+import {maize,harbour} from './edge-scenes'
+import {harbourShop} from './harbour-shop'
 import {records} from './records'
 import {forestWolf} from './vision'
 import {displays} from './showcase'
@@ -151,8 +153,9 @@ function save() {
       try{localStorage.setItem(codeKey+'.backup',previous)}catch{ /* A full disk must not block writing the primary save. */ }
     }
     localStorage.setItem(codeKey,JSON.stringify({payload,check:checksum(payload)}))
-    if(import.meta.env.VITE_ADMIN!=='1')localStorage.removeItem(legacyKey)
-  } catch { /* The current match remains playable with storage disabled. */ }
+    if(import.meta.env.VITE_ADMIN!=='1')try{localStorage.removeItem(legacyKey)}catch{ /* Primary save already committed. */ }
+    return true
+  } catch { return false }
 }
 
 save()
@@ -255,7 +258,7 @@ root.innerHTML = `
           <p>Золотой сундук открывается один раз за ночь. В одном из десяти случаев внутри жетон.</p>
           <p>${level===1?'Ящик с полосами открывается ключом с меткой. Внутри — '+['арбалет','пистолет для усыпления','сигнальный фонарь'][level-1]+'. ':''}${[
             'Ищи раму «Альфы» у восточного склада. В мастерской есть бутылка. Если всё плывёт, подойди к кормушке и пять раз нажми действие за шесть секунд. За низким лазом у южной ограды кто-то жуёт сено. Пригнись у входа в «Сенька Бабкаёб». Погладь козу. Под ногами люк в мастерскую. Собери шесть деталей «Альфы», заправь трактор, забери ключ у южной двери мастерской и прогрей двигатель 12 секунд или забери ключ у оглушённой Буси и открой калитку.',
-            'Справа от старта, рядом с лодочной, есть навес с тюками. Присядь и пролезь под балкой со стороны моря. За прилавком можно поговорить с барыгой. Дом с радио больше не защищает. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
+            'Справа от старта, рядом с лодочной, есть навес с тюками. Присядь и пролезь под балкой со стороны моря. За прилавком барыга. Действие — поговорить, клавиша на кнопке «Лавка» — купить бинт или схему. Покупки необязательны. Дом с радио больше не защищает. Выбери один путь. Отключи зарядку у электрика, возьми аккумулятор в лодочной и отнеси на маяк. Или возьми фал в лодочной, прочти журнал на контейнере 03, закрепи фал и ударь в колокол указанное число раз с интервалом в секунду. Иди на конец причала 01 и сядь на катер.',
             '1. От места появления иди налево к зелёной машине. 2. Открой багажник и включи магнитофон. Запомни три цифры. 3. Найди люк Б-17. На стене рядом нажми кнопки с этими цифрами по порядку. 4. Возьми катушку за открытой дверью. 5. Справа от главной тропы найди высокую деревянную вышку. Вставь катушку в приёмник под ней. Нажми действие ещё четыре раза, пока не будет 92 МГц. 6. Пройди в домик за вышкой и включи рацию на столе. 7. Вернись на главную тропу и иди к шлагбауму. Нажми кнопку на правом столбике, дождись подъёма и пройди вперёд. Это выход. Бункер исследовать необязательно.',
             'Касса вернёт тебя ко входу. На соседней кассе смотри запись прошлой петли. На торцах рядов 01, 04 и 06 есть считыватели. Следуй порядку в чеке. Ошибка сбросит отметки, но оставит ключ. После трёх отметок иди к служебной двери.'
           ][level-1]}</p></details>
@@ -829,6 +832,8 @@ async function boot() {
   let lampOn = true
   const fly=level<4?flight(scene):undefined
   const weatherSound=level<4?storm(moon,seed,gameAudio.thunder):undefined
+  const crops=level===1?maize(scene,blockers):undefined
+  const waves=level===2?harbour(scene):undefined
   let flightTime=0
   let rising=0
   let started = false
@@ -1143,6 +1148,24 @@ async function boot() {
   rear.onpointerdown=e=>{e.preventDefault();rear.setPointerCapture(e.pointerId);player.rear(true)}
   rear.onlostpointercapture=()=>player.rear(false)
   let pausedAt=0,freeCursor=false,locked=false
+  const market=level===2?harbourShop(root,{
+    shortcut:[..."TYUBNMLJKHIOP"].map(k=>"Key"+k).find(code=>!Object.values(settings.keys).includes(code)),
+    balance:()=>wallet.fat,free:()=>practice||wallet.free>Date.now(),
+    allowed:()=>started&&night.atShop(),health:()=>night.hud().health,heal:night.bandage,
+    charge:()=>{
+      if(wallet.fat<1)return false
+      wallet.fat--
+      if(save())return true
+      wallet.fat++;return false
+    },
+    pause:()=>{
+      if(pausedAt||rising)return false
+      pauseSettings()
+      if(!pausedAt)return false
+      overlay.hidden=true;return true
+    },
+    resume:()=>resumeNight?.()
+  }):undefined
   find('pause-touch').onclick=pauseSettings
   const quit=find('quit-night')
   quit.onclick=()=>{save();sessionStorage.removeItem('cycle-choice');location.href=location.pathname}
@@ -1378,12 +1401,14 @@ async function boot() {
     mapCanvas.drawImage(plan, 0, 0, mini.width, mini.height)
     mapCanvas.drawImage(fog, 0, 0, mini.width, mini.height)
     if(level===2){
-      const [x,y]=mapPoint(-10,12),sx=x*mini.width/plan.width,sy=y*mini.height/plan.height
+      const [x,y]=mapPoint(4,13.2),sx=x*mini.width/plan.width,sy=y*mini.height/plan.height
       mapCanvas.fillStyle='#153927';mapCanvas.fillRect(sx-11,sy-9,22,18)
       mapCanvas.fillStyle='#67ffad';mapCanvas.fillRect(sx-7,sy-2,14,4);mapCanvas.fillRect(sx-2,sy-7,4,14)
     }
-    if(layout.relay&&p.y>=0){
-      const [x,z]=layout.relay.goal()
+    const route=market?.route()
+    const objective=route?night.chart(route):layout.relay?.goal()
+    if(objective&&p.y>=0){
+      const [x,z]=objective
       const [a,b]=mapPoint(x,z)
       mapCanvas.save()
       mapCanvas.translate(a*mini.width/plan.width,Math.min(mini.height-6,b*mini.height/plan.height))
@@ -1451,6 +1476,7 @@ async function boot() {
       player.update(dt)
       flightTime+=Math.min(.32,elapsed/1000)
       fly?.(flightTime,player.feet())
+      crops?.(flightTime,camera);waves?.(flightTime)
       if(rising){
         const t=Math.max(0,(performance.now()-rising)/4200)
         if(t<1){
@@ -1505,6 +1531,21 @@ async function boot() {
         }
       }
       const action = night.action()
+      if(market){
+        market.update(night.atShop())
+        const route=market.route()
+        if(route){
+          const [x,z,name]=night.chart(route),p=player.feet()
+          camera.getWorldDirection(facing14)
+          const dx=x-p.x,dz=z-p.z
+          const turn=Math.atan2(facing14.x*dz-facing14.z*dx,facing14.x*dx+facing14.z*dz)
+          shelterWay.classList.add('bearing24')
+          shelterWay.style.setProperty('--bearing',Math.round(turn*57.29578)+'deg')
+          const text=name+' · '+Math.ceil(Math.hypot(dx,dz))+' м'
+          shelterWay.hidden=false
+          if(shelterWay.textContent!==text)shelterWay.textContent=text
+        }
+      }
       const lamp = !action && targetLamp()
       const label = action?.label ?? (lamp ? (lampOn ? 'Выключить свет' : 'Включить свет') : '')
       exitHide.hidden=!state.hidden||label==='…'
@@ -1647,7 +1688,7 @@ if(import.meta.env.PROD&&'serviceWorker' in navigator&&location.protocol.startsW
      const sw=navigator.serviceWorker.controller
      if(!sw)return
      const channel=new MessageChannel()
-     channel.port1.onmessage=e=>{if(e.data===23)find('ready20').textContent='Можно играть без сети · v23';channel.port1.close()}
+     channel.port1.onmessage=e=>{if(e.data===24)find('ready20').textContent='Можно играть без сети · v24';channel.port1.close()}
      sw.postMessage('offline-status',[channel.port2])
    }catch{find('ready20').textContent='Не удалось проверить кэш'}
  }

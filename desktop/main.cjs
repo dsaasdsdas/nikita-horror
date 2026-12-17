@@ -28,7 +28,7 @@ else {
     event.preventDefault()
   })
   win.on('page-title-updated',e=>e.preventDefault())
-  win.setTitle(admin?'NIKITA HORROR 23 — ADMIN   |   F8':'NIKITA HORROR 23')
+  win.setTitle(admin?'NIKITA HORROR 24 — ADMIN   |   F8':'NIKITA HORROR 24')
   win.on('unresponsive',async()=>{
    const result=await dialog.showMessageBox(win,{message:'Игра не отвечает',buttons:['Подождать','Перезагрузить']})
    if(result.response===1&&!wc.isDestroyed())wc.reloadIgnoringCache()

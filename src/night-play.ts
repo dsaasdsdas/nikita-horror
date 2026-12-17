@@ -1842,6 +1842,19 @@ export function attachNight(options: {
 
   return {
     exhausted(){if(!training&&!ending&&!hiddenAt)thought(4,performance.now())},
+    atShop(){return safe()&&!ending&&!rescue&&!hiddenAt&&(phase==='playing'||phase==='preparing')},
+    bandage(){if(safe()&&hp===1)hp=2},
+    chart(route:'battery'|'rope'):[number,number,string]{
+      if(rescue)return [0,-14.85,'Причал № 1']
+      if(route==='battery'){
+        if(!powered)return [breaker.x,breaker.z,'Щиток']
+        const pos=questItems[0].object.position
+        return has('quest_battery')?[-12,-2.69,'Маяк']:[pos.x,pos.z,'Аккумулятор']
+      }
+      if(!has('extra_rope')){const pos=extras[0].object.position;return [pos.x,pos.z,'Фал']}
+      if(!learned)return [-19,3.48,'Журнал 03']
+      return [12,-4.67,'Колокол · '+rings+'/'+code]
+    },
     keypad(){
       if(hiddenAt||ending||(phase!=='preparing'&&phase!=='playing'))return
       return layout.relay?.panel(feet(),lookingAt,notify,id=>options.sfx?.(id))

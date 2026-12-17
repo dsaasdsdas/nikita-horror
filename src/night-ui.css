@@ -622,3 +622,19 @@ dialog.boutique{width:min(96vw,1120px);max-height:93dvh;overflow:auto;background
 #app.ring .farm-reticle{background:transparent;border:1.5px solid currentColor}
 .farm-touch #rear23{position:fixed;top:max(9px,env(safe-area-inset-top));right:calc(max(12px,env(safe-area-inset-right)) + 112px);width:46px;height:46px;border-radius:50%;padding:0;font:24px system-ui;touch-action:none;pointer-events:auto}
 @media(pointer:coarse){.farm-hud .farm-options{margin-right:166px}}
+#trade24{position:absolute;z-index:11;left:max(16px,env(safe-area-inset-left));top:43%;min-height:44px;background:#172b27;color:#ffdfa4;border:1px solid #d5ab71}
+#app:not(.is-playing) #trade24,.paused #trade24{display:none}
+#counter24{width:min(94vw,540px);max-height:92dvh;background:linear-gradient(125deg,#20332e,#10191a);color:#fff3dc;border:1px solid #876d4f;padding:14px;box-shadow:0 10px 40px #0009}
+#counter24::backdrop{background:#020a0b99}
+#counter24 header,#counter24 footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#counter24 header strong{color:#f3c683;letter-spacing:1px;font:700 15px monospace}
+#counter24 small{display:block;color:#a6c4bc;margin:6px 0 12px}
+#counter24 section{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#counter24 button{min-height:44px;background:#30463d;border:1px solid #65786a;color:#fff4d8;font-size:14px}
+#counter24 section button{min-height:68px}
+#counter24 button:disabled{opacity:.52}
+#counter24 button:enabled:hover,#counter24 footer button:last-child{background:#805832}
+#counter24 p{margin:12px 0 5px;line-height:1.35;font-size:14px}
+
+.bearing24::before{content:"";display:inline-block;width:14px;height:14px;background:currentColor;clip-path:polygon(50% 0,95% 100%,50% 76%,5% 100%);transform:rotate(var(--bearing));margin-right:6px;vertical-align:middle}
+@media(max-height:360px){#trade24{top:46%}}
