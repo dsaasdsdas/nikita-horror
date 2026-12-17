@@ -1,5 +1,5 @@
 const prefix='nikita-horror-'+self.registration.scope+'-'
-const version=prefix+'23'
+const version=prefix+'24'
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const manifest=await fetch('./offline.json',{cache:'no-store'})
   const files=await manifest.clone().json()
@@ -40,6 +40,6 @@ self.addEventListener('message',event=>{
    const manifest=await cache.match('./offline.json')
    if(!manifest)return
    const urls=new Set((await cache.keys()).map(r=>r.url))
-   if((await manifest.json()).every(f=>urls.has(new URL(f,self.registration.scope).href)))event.ports[0].postMessage(23)
+   if((await manifest.json()).every(f=>urls.has(new URL(f,self.registration.scope).href)))event.ports[0].postMessage(24)
  })())
 })
