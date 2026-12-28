@@ -39,6 +39,15 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number,ripple?:(time:n
  box(-15,1.96,10.48,2.05,.17,3.43,olive)
  box(-15,1.12,12,1.74,.19,.28,dark)
  box(-15,.52,12.22,2.18,.18,.2,steel)
+ for(let j=0;j<5;j++)box(-15,.74+j*.057,7.838,1.07,.031,.062,dark)
+ for(const s of [-1,1]){
+   const x=-15+s*.953
+   box(x,1.46,9.42,.067,.048,1.63,steel)
+   box(x+s*.092,1.42,8.969,.25,.046,.05,olive)
+   box(x+s*.219,1.48,8.949,.092,.19,.18,dark)
+   for(let j=0;j<5;j++)box(x+s*.103,1.18,10.884+.119*j,.034,.445,.049,steel)
+ }
+ for(const z of [8.98,10.32,11.73])box(-15,2.21,z,2.16,.06,.086,steel)
  const lid=pivot(-15,1.9,12.06)
  box(0,-.55,0,1.84,1.1,.11,olive,lid)
  box(0,-.34,.067,1.51,.49,.05,dark,lid)
@@ -115,6 +124,10 @@ export function relay(scene:T.Scene,blocks:T.Box3[],seed?:number,ripple?:(time:n
  const beam=solid(0,-14,3.92,.21,1.22)
  box(1.95,0,0,3.9,.27,.25,rust,gate)
  for(let i=0;i<7;i++)box(.31+i*.55,0,.136,.21,.26,.028,cream,gate).rotation.z=-.4
+ put(gate,new T.CylinderGeometry(.225,.225,.314,16),dark,0,0,0).rotation.x=Math.PI/2
+ put(gate,new T.CylinderGeometry(.124,.124,.343,8),steel,0,0,0).rotation.x=Math.PI/2
+ put(gate,new T.TorusGeometry(.182,.024,6,16),cream,1.95,0,.174)
+ box(1.95,0,.176,.28,.052,.03,cream,gate)
  const latch=pivot(1.92,1.21,-13.66)
  box(0,0,0,.57,.72,.26,steel,latch)
  const led=box(0,.15,.15,.38,.12,.06,red,latch)

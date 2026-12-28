@@ -11,13 +11,13 @@ export function recording(folder:string,index:number){
 }
 export function attachVoice(rival:keyof typeof lines, subtitle:HTMLElement, busya?:HTMLAudioElement){
   const spoken=new Set<string>()
-  let until=0
+  let until=0,echoes=0
   let patrolIndex=Math.floor(Math.random()*patrol.length),pickupIndex=0,lastBarn=-Infinity
   function play(name:keyof typeof lines,index:number,force=false){
     if(!force && performance.now()<until-650)return
     until=performance.now()+Math.max(1800,lines[name][index].length*55)
     busya?.pause()
-    const source=recording(folders[name],name==='Буся'?busyaFiles[index]:index)
+    const source=recording(folders[name],name==='Буся'?busyaFiles[index]??index:index)
     if(source&&busya){
       busya.src=source
       busya.onloadedmetadata=()=>{if(Number.isFinite(busya.duration))until=Math.max(until,performance.now()+busya.duration*1000)}
@@ -33,6 +33,10 @@ export function attachVoice(rival:keyof typeof lines, subtitle:HTMLElement, busy
         const id=name+event
         if(spoken.has(id)||performance.now()<until-650&&event==='chase')return
         spoken.add(id)
+      }
+      if(event==='patrol'&&performance.now()>=until&&echoes<2){
+        play(name,(name==='Буся'?19:12)+echoes++)
+        return
       }
       if(name==='Буся'){
         if(event==='patrol'){

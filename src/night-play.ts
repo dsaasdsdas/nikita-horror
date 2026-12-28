@@ -1,3 +1,4 @@
+import {papers} from './story25'
 import {trader} from './coast-trader'
 import {hunters,inView,type HunterSpec} from './vision'
 export {hunters}
@@ -86,7 +87,7 @@ export const farmLayout: NightLayout = {
   secret: {
     point: [-9.8, -7.0],
     title: 'Записка из хлева',
-    text: '«Они не звери. Это те, кто не успел уйти. Если слышишь шаги — не беги сразу. Слушай, куда они сворачивают».',
+    text: papers[0],
   },
   hiding: [
     { x: -1.5, z: -3.4, face: 0, label: 'деревянный ящик', crate: true },
@@ -140,6 +141,7 @@ export function attachNight(options: {
   custom?:(kind:string)=>boolean
   scare?: (hunt?:boolean) => void
   sfx?: (name: string, distance?: number, hunter?: 'busya' | 'asya' | 'owl') => void
+  clue?:(index:number)=>void
   note?: { found: boolean; collect: () => void; open: (title: string, text: string) => void }
 }) {
   const { scene, camera, layout, level, rival, finish, playSound, feet, eye } = options
@@ -438,7 +440,7 @@ export function attachNight(options: {
   let stamps=0
   const receipt=()=>ticket.slice(stamps).map(i=>'0'+i).join(' → ')
   function rewind(){
-    options.kit13.rewind()
+    options.kit13.rewind();options.voice?.hero(20)
     stamps=0
     options.placePlayer(0,10,0,0)
     options.sfx?.('receipt')
@@ -893,7 +895,7 @@ export function attachNight(options: {
   function action(): Action | undefined {
     if (depart||ending || (phase !== 'preparing' && phase !== 'playing')) return
     if(dealer&&safe()){
-      const conversation=dealer.action(lookingAt,line=>{notify(line);feedbackUntil=performance.now()+Math.max(3000,line.length*64)})
+      const conversation=dealer.action(lookingAt,line=>{options.clue?.(8);notify(line);feedbackUntil=performance.now()+Math.max(3000,line.length*64)})
       if(conversation)return conversation
     }
     if(!hiddenAt){const extra=options.kit13.action(feet(),lookingAt,options.placePlayer,notify);if(extra)return extra}
@@ -949,15 +951,16 @@ export function attachNight(options: {
     }
     if(level===1&&lookingAt(new T.Vector3(18.78,.13,4.31),2.65,.42))return {label:'Позвать крысу',act(){
       if(performance.now()<ratReady)return
-      ratReady=performance.now()+8120;options.custom?.('rat');notify('Крыса откликнулась.')
+      scene.userData.ratAt=performance.now();ratReady=performance.now()+8120;options.clue?.(7);options.custom?.('rat');notify('Крыса: За крышку чё дашь? На ней написано «Возврат».')
     }}
     if(pen&&pen.inside(feet())&&lookingAt(pen.target,2.1,.82))return {label:'Погладить козу',act(){
       const now=performance.now()
       if(now<goatReady||!pen.lick())return
+      options.clue?.(6)
       const line=goatLine++%3
       goatReady=now+[2700,3100,3900][line]
       options.custom?.(['goat','goatOld','coinGoat'][line])
-      notify(['Сенька тянется к руке.','Э, сука, чё делаешь?','Монету закинь, да!'][line])
+      notify(['Сенька жуёт чек. «За тару тоже бабки дают!»','Э, сука, чё делаешь?','Монету закинь, да!'][line])
       noise(pen.target,13,now)
     }}
 
@@ -990,7 +993,7 @@ export function attachNight(options: {
           notify(rescue==='rope'?'Лоцман услышал колокол. Отходим!':'Лоцман заметил маяк. Отходим!')
         }}
       }
-      if(lookingAt(receiver,2.4,.43))return {label:'Вкл. / выкл. радио',act(){options.custom?.('radio')}}
+      if(lookingAt(receiver,2.4,.43))return {label:'Вкл. / выкл. радио',act(){options.custom?.('radio');options.clue?.(3);notify('Береговая: Рация кордона замкнула на кассу 03. Снимите трубку!')}}
       if(rescue)return
       if(!powered&&lookingAt(breaker,2.6,.65))return {label:'Отключить зарядку',act(){
         powered=true;options.sfx?.('light_pop');notify('Зарядка отключена. Забери аккумулятор из ящика в лодочной.')
@@ -1154,7 +1157,7 @@ export function attachNight(options: {
       return { label: 'Прочитать · ' + layout.secret.title, act() {
         if (!noteObject || !layout.secret || !options.note) return
         noteObject.visible = false
-        progress();options.voice?.hero(1);options.note.collect()
+        progress();options.voice?.hero(16+level);options.note.collect()
         options.note.open(layout.secret.title, layout.secret.text)
         playSound(520, .1)
         notify('Записка добавлена в дневник.')
@@ -1302,7 +1305,8 @@ export function attachNight(options: {
   function updatePack(dt:number,now:number){
     for(const a of pack){
       const model=a.rig.group,at=model.position
-      if(now<a.stun)continue
+      a.rig.group.userData.stunned=now<a.stun
+      if(now<a.stun){a.rig.pose(now*.001,a.travel,false,false,false);continue}
       const d=horizontal(at,feet())
       const front=(feet().x-at.x)*Math.sin(model.rotation.y)+(feet().z-at.z)*Math.cos(model.rotation.y)
       const sees=!hiddenAt && inView(a.spec,d,front,a.chasing)&&bodyVisible(at.clone().setY(1.55))
@@ -1341,6 +1345,7 @@ export function attachNight(options: {
       }
       a.rig.pose(now*.001,a.travel,!!next,sees,now<a.until)
       if(sees&&d<1.05&&now>=nextAttack){
+        a.rig.group.userData.strike=now
         if(!immortal)hp--;nextAttack=now+2300;playSound(67,.26)
         if(hp<=0){triggerScare(a.spec,model);return}
       }
@@ -1351,7 +1356,8 @@ export function attachNight(options: {
   function updateHunter(dt: number, now: number) {
     if (brain === 'stunned') {
       actor.rotation.z = .14
-      if (now < stunnedUntil) return
+      hunterRig.group.userData.stunned=now<stunnedUntil
+      if (now < stunnedUntil){hunterRig.pose(now*.001,travel,false,false,false);return}
       actor.rotation.z = 0
       brain = 'search'
       lastKnown.copy(actor.position)
@@ -1494,6 +1500,7 @@ export function attachNight(options: {
           nextAttack = now + 2600
           playSound(64, .35)
           options.sfx?.('caught', horizontal(actor.position, feet()), rival.kind)
+          hunterRig.group.userData.strike=now
           if(!immortal)hp--
           if (hp <= 0) {
             triggerScare()
@@ -1547,6 +1554,7 @@ export function attachNight(options: {
 
     if (distance < 1.05 && Math.abs(target.y + 1.1 - sight.y) < 1.15 && spotted && now >= nextAttack) {
       nextAttack = now + 2300
+      hunterRig.group.userData.strike=now
       if(!immortal)hp--
       playSound(67, .26)
       if (hp <= 0) triggerScare()

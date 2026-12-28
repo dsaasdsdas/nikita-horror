@@ -35,6 +35,18 @@ export function outdoors(level:number,scene:T.Scene,low:boolean,weatherSeed?:num
  }
  const rotor=new T.Group()
  const forest=level===3
+ // Light flurries in fog, with the same exclusion volumes as rain.
+ const snow=forest&&!low?new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xe6f4ff,size:.044,depthWrite:false,transparent:true})):undefined
+ if(snow){
+   const locations=new Float32Array(3*760)
+   const m=new T.Matrix4()
+   for(let i=0;i<760;i++){
+     drops.getMatrixAt(i,m)
+     locations.set(m.elements.slice(12,15),3*i)
+   }
+   snow.geometry.setAttribute('position',new T.BufferAttribute(locations,3))
+   snow.visible=false;scene.add(snow)
+ }
  let switchOn=true
  const glow=new T.MeshBasicMaterial({color:0xffd184})
  const marker=forest?new T.Vector3(11.02,1.23,2.4):new T.Vector3(-20.55,1.02,1.7)
@@ -208,6 +220,10 @@ export function outdoors(level:number,scene:T.Scene,low:boolean,weatherSeed?:num
      ship.rotation.z=.018*Math.sin(elapsed*.67)
      scene.userData.ship=Math.abs(ship.position.x)<.7
      net.rotation.x=.14*Math.sin(elapsed*1.6)+.07*Math.sin(elapsed*3.1)
+   }
+   if(snow){
+     snow.visible=scene.userData.pc25&&fog>.01&&p.y>=0
+     if(snow.visible){snow.position.set(.35*Math.sin(elapsed*.67),8-(elapsed*1.25)%8,0);snow.material.opacity=fog*.69}
    }
    drops.visible=wet>.01&&p.y>=0
    if(drops.visible){drops.position.y=8-(elapsed*8)%8;drops.material.opacity=wet*.49}

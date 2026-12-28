@@ -333,6 +333,7 @@ export function attachFarmPlayer(
   return {
     update,
     rear(value:boolean){rear=value},
+    get lookingBack(){return rear||keys.has('KeyR')&&!Object.values(bindings).includes('KeyR')},
     get sprinting(){return sprinting},
     get stamina() { return stamina },
     get thirdPerson() { return third },

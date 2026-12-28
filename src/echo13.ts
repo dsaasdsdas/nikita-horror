@@ -4,7 +4,7 @@ import * as T from 'three'
 import {sign} from './cycle'
 import {createNikita,animateWalk} from './characters'
 
-export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.WebGLRenderer,volume:()=>number,skin:number,weatherSeed?:number){
+export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.WebGLRenderer,volume:()=>number,skin:number,weatherSeed?:number,clue?:(index:number)=>void){
  const dark=new T.MeshLambertMaterial({color:0x233434}),rust=new T.MeshLambertMaterial({color:0xa94e29})
  const glow=new T.MeshBasicMaterial({color:0xffae55})
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,solid=false)=>{
@@ -115,8 +115,8 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
        if(p.y< -2){
          if(tape&&cassette&&aim(cassette.position,2.5,.36))return {label:tape.paused?'Прослушать кассету 17':'Остановить запись',act(){
            if(!tape.paused){tape.pause();return}
-           tape.volume=volume();tape.currentTime=0;void tape.play().catch(()=>{})
-           say('Сменщик ушёл на рассвете. Через час я услышал его шаги над люком. По рации он сказал, что уже дома.')
+           clue?.(4);tape.volume=volume();tape.currentTime=0;void tape.play().catch(()=>{})
+           say('Лёха: Я выбрался. Ответь, Никит. Передатчик крутит последнюю минуту, пока не подтвердишь приём.')
          }}
          if(p.z>6&&Math.abs(p.x+6)<1.5&&aim(new T.Vector3(-6,-3.6,8),2.6,.9))return {label:'Подняться по лестнице',act(){move(-6,5.95,0,Math.PI)}}
          if(aim(new T.Vector3(-6,-3.85,1.15),2.5,.9))return {label:'Прочитать журнал',act(){say('17 ноября. Следы идут от костра. Здесь я один. Кто включил передатчик?')}}
@@ -130,7 +130,7 @@ export function fieldKit(level:number,scene:T.Scene,blocks:T.Box3[],renderer:T.W
      }
      if(ghost&&aim(new T.Vector3(6.8,1.65,9.53),3.4,1))return {label:last.length?'Камера '+(view+1)+' · сменить ракурс':'Проверить архив',act(){
        if(!last.length){say('Архив пуст. Включи соседнюю кассу.');return}
-       view=(view+1)%3;replay=0;say('Запись предыдущей петли · камера 0'+(view+1))
+       clue?.(5);view=(view+1)%3;replay=0;say('На записи я опять сбрасываю звонок. Касса повторяет вызов · камера 0'+(view+1))
      }}
    },
    hud(p:T.Vector3){

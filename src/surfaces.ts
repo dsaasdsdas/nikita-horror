@@ -156,3 +156,65 @@ export function cartonLabels(){
    return new T.MeshBasicMaterial({map,toneMapped:false})
  })
 }
+
+// Generate a seamless micro-normal and packed occlusion, roughness, metalness
+// detail once per surface. Preserve the authored colour, UV scale and baked AO.
+export function surfaceRelief(scene:T.Scene,maxAnisotropy:number){
+ const packed=new Map<string,[T.Texture,T.Texture]>()
+ function derive(image:HTMLImageElement,key:string):[T.Texture,T.Texture]{
+  const c=document.createElement('canvas'),n=c.width=c.height=512
+  const g=c.getContext('2d')!
+  g.drawImage(image,0,0,n,n)
+  const pixels=g.getImageData(0,0,n,n).data
+  const height=new Float32Array(n*n)
+  const normal=new Uint8Array(n*n*4),orm=new Uint8Array(normal.length)
+  for(let i=0;i<height.length;i++)height[i]=(pixels[4*i]+2*pixels[4*i+1]+pixels[4*i+2])/1020
+  for(let i=0;i<height.length;i++){
+    const x=i%n,y=Math.floor(i/n),j=i*4
+    const a=height[y*n+(x+n-1)%n],b=height[y*n+(x+1)%n]
+    const u=height[((y+n-1)%n)*n+x],d=height[((y+1)%n)*n+x]
+    const nx=(a-b)*2.5,ny=(d-u)*2.5,k=127/Math.hypot(nx,ny,1)
+    normal[j]=128+nx*k;normal[j+1]=128+ny*k;normal[j+2]=128+k
+    const pits=T.MathUtils.clamp((a+b+u+d)*.25-height[i],-.2,.2)
+    orm[j]=255-Math.max(0,pits*335)
+    orm[j+1]=Math.min(255,244-height[i]*(key==='steel'?90:33)+pits*70)
+    orm[j+2]=Math.min(255,242-pits*60)
+    orm[j+3]=normal[j+3]=255
+  }
+  function texture(bytes:Uint8Array){
+    const t=new T.DataTexture(bytes,n,n)
+    t.flipY=true;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter
+    t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true
+    return t
+  }
+  return [texture(normal),texture(orm)]
+ }
+ const changes:((enabled:boolean)=>void)[]=[]
+ const materials=new Set<T.MeshStandardMaterial>()
+ scene.traverse(o=>{if(o instanceof T.Mesh&&o.geometry.attributes.uv&&o.material instanceof T.MeshStandardMaterial)materials.add(o.material)})
+ for(const m of materials){
+   const map=m.map,img=map?.image
+   if(!map||!(img instanceof HTMLImageElement)||!img.naturalWidth)continue
+   const name=img.src.match(/surfaces\/(wood|coat|dirt|steel|sand)\.webp/)?.[1]
+   if(!name)continue
+   if(!packed.has(name))packed.set(name,derive(img,name))
+   const [normal,orm]=packed.get(name)!.map(base=>{
+     const t=base.clone();t.repeat.copy(map.repeat);t.offset.copy(map.offset);t.needsUpdate=true;return t
+   })
+   map.anisotropy=Math.min(maxAnisotropy,8);map.needsUpdate=true
+   const original={normalMap:m.normalMap,roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,aoMap:m.aoMap}
+   if(!m.normalMap){m.normalMap=normal;m.normalScale.setScalar(name==='steel'?.48:.76)}
+   m.roughnessMap??=orm
+   if(m.metalness>0)m.metalnessMap??=orm
+   m.aoMap??=orm
+   m.needsUpdate=true
+   const detail={normalMap:m.normalMap,roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,aoMap:m.aoMap}
+   changes.push(enabled=>{Object.assign(m,enabled?detail:original);m.needsUpdate=true})
+ }
+ let active=true
+ return (enabled:boolean)=>{
+   if(enabled===active)return
+   active=enabled
+   for(const set of changes)set(enabled)
+ }
+}

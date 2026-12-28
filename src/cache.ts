@@ -32,6 +32,10 @@ export function equipment(scene:T.Scene,boxes:T.Box3[],level:number){
   part(key,gold,.209,-.045,0,.033,.068,.045)
   part(key,steel,-.14,0,0,.13,.19,.04)
   item.visible=false
+  function tube(x:number,y:number,r:number,len:number,mat:T.Material){
+    const m=new T.Mesh(new T.CylinderGeometry(r,r,len,10),mat)
+    m.rotation.z=Math.PI/2;m.position.set(x,y,0);item.add(m)
+  }
   if(level===1)item.name='bowView'
   if(level===1){
     const oak=new T.MeshStandardMaterial({color:0x874329})
@@ -46,13 +50,24 @@ export function equipment(scene:T.Scene,boxes:T.Box3[],level:number){
       const thread=new T.LineCurve3(new T.Vector3(-.12,0,.48*s),new T.Vector3(.13,.08,0))
       item.add(new T.Mesh(new T.TubeGeometry(thread,1,.006,4),edge))
     }
+    tube(-.146,.092,.012,.54,strip)
+    tube(-.401,.092,.021,.071,steel)
+    const guard=new T.Mesh(new T.TorusGeometry(.067,.011,5,12),steel);guard.position.set(.12,-.05,0);item.add(guard)
     for(const x of [-.28,-.11,.15,.23])part(item,strip,x,0,0,.024,.135,.13)
   }else if(level===2){
     part(item,steel,0,.09,0,.58,.15,.12);part(item,edge,.18,-.07,0,.135,.27,.12).rotation.z=.2
+    tube(-.321,.094,.049,.118,edge)
+    tube(.006,.212,.04,.228,edge)
+    tube(-.098,.212,.052,.04,steel)
+    part(item,gold,.04,.16,0,.09,.067,.083)
+    for(let i=0;i<4;i++)part(item,steel,.17+i*.008,-.064-.032*i,0,.146,.011,.133)
+    const guard=new T.Mesh(new T.TorusGeometry(.075,.012,5,14),edge);guard.position.set(.071,-.035,0);item.add(guard)
     part(item,bright,-.13,.09,0,.11,.155,.13)
   }else{
     part(item,edge,0,0,0,.26,.45,.26);part(item,bright,0,.045,0,.29,.26,.29)
     part(item,gold,0,.26,0,.35,.09,.35)
+    const handle=new T.Mesh(new T.TorusGeometry(.127,.017,6,16),steel);handle.position.set(0,.307,0);item.add(handle)
+    for(const s of [-1,1])for(const x of [-.136,.136])part(item,edge,x,.046,s*.136,.027,.378,.027)
   }
   const lamp=new T.PointLight(0xffcc88,1.25,3);lamp.position.set(0,1.48,.46);root.add(lamp)
   let opened:number|undefined,found=false,equipped=false

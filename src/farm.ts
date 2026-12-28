@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {rigid} from "./render-budget"
 import {tile} from './surfaces'
 import { dressYard, fuelProp, ruralProps } from './rural'
@@ -171,11 +172,19 @@ export function createFarm() {
   const hoof = material(0x1b1a18)
   const eye = new T.MeshStandardMaterial({ color: 0x141210, roughness: .35 })
 
-  const herd: { head: T.Group, tail: T.Mesh, tuft: T.Mesh }[] = []
+  let rat:T.Object3D|undefined
+  const herd: { jaw:T.Mesh,eyes:T.Mesh[],head: T.Group, tail: T.Mesh, tuft: T.Mesh }[] = []
   const glance=new T.Vector3()
   function animateHerd(time: number) {
     workshopGlass.rotation.x=scene.userData.engine?.033*Math.sin(52*time):0
-    herd.forEach(({ head, tail, tuft }, i) => {
+    if(rat){
+      const dt=time-(scene.userData.ratAt??-1e4)*.001
+      const call=dt<3?Math.sin(dt*Math.PI/3):0
+      rat.rotation.y=-1.17+.083*Math.sin(time*5)+call*.83
+      rat.position.y=.012+.004*Math.abs(Math.sin(time*9))+call*.047*Math.abs(Math.sin(dt*8))
+      rat.position.x=18.78-.104*call
+    }
+    herd.forEach(({ head, tail, tuft,jaw,eyes }, i) => {
       const t = time + i * 2.3
       const seeker=scene.userData.hunter
       const watching=seeker&&head.parent!.position.distanceToSquared(seeker)<49
@@ -183,6 +192,9 @@ export function createFarm() {
       const yaw=watching?T.MathUtils.clamp(Math.atan2(glance.x,glance.z),-.76,.76):Math.sin(t*.65)*.14
       head.rotation.y+=(yaw-head.rotation.y)*.09
       head.rotation.x = .1 + i * .045 + Math.pow(Math.max(0, Math.sin(t * .47)), 4) * .32
+      jaw.position.y=-.24+.014*Math.sin(t*5.7)
+      jaw.position.x=.018*Math.sin(t*2.85)
+      for(const eye of eyes)eye.scale.y=1-.94*Math.pow(Math.max(0,Math.cos(t*1.14)),315)
       tail.rotation.z = .24 * Math.sin(t * 2.3)
       tail.position.x = Math.sin(tail.rotation.z) * .38
       tuft.position.x = tail.position.x * 2
@@ -232,13 +244,18 @@ export function createFarm() {
     muzzle.position.set(0, -.13, .32)
     muzzle.castShadow = true
     head.add(muzzle)
+    const jaw=new T.Mesh(new T.SphereGeometry(.144,10,7),hideWhite)
+    jaw.scale.set(1.11,.57,1.04);jaw.position.set(0,-.24,.294);head.add(jaw)
+    const eyes:T.Mesh[]=[]
     for (const side of [-1, 1]) {
       const nostril = new T.Mesh(new T.SphereGeometry(.028, 6, 5), hideBlack)
       nostril.position.set(side * .09, -.11, .48)
       head.add(nostril)
       const pupil = new T.Mesh(new T.SphereGeometry(.042, 8, 6), eye)
       pupil.position.set(side * .18, .09, .3)
-      head.add(pupil)
+      head.add(pupil);eyes.push(pupil)
+      const glint=new T.Mesh(new T.SphereGeometry(.009,5,4),hideWhite)
+      glint.position.set(.007*side,.012,.037);pupil.add(glint)
       const ear = new T.Mesh(new T.SphereGeometry(.12, 8, 6), hideWhite)
       ear.position.set(side * .3, .13, .03)
       ear.scale.set(.9, .55, .65)
@@ -301,7 +318,7 @@ export function createFarm() {
     const tuft = new T.Mesh(new T.SphereGeometry(.075, 6, 5), hideBlack)
     tuft.position.set(0, .46, -1.2)
     group.add(tuft)
-    herd.push({ head, tail, tuft })
+    herd.push({ head, tail, tuft,jaw,eyes })
     if (variant === 0) {
       const collar = new T.Mesh(new T.TorusGeometry(.25, .025, 6, 16), hoof)
       collar.position.set(0, 1.31, .72)
@@ -368,7 +385,7 @@ export function createFarm() {
     return part
   }
   tractorPart(new T.BoxGeometry(1.15, .34, 2.85), tractorMetal, 0, .83, 0)
-  tractorPart(new T.BoxGeometry(1.05, .62, 1.3), tractorPaint, 0, 1.04, -.92)
+  tractorPart(new RoundedBoxGeometry(1.05,.62,1.3,2,.119), tractorPaint, 0, 1.04, -.92)
   tractorPart(new T.BoxGeometry(.92, .5, .07), tractorMetal, 0, 1.02, -1.58)
   for (let slat = 0; slat < 5; slat++) {
     tractorPart(new T.BoxGeometry(.84, .035, .02), rubber, 0, .85 + slat * .085, -1.62)
@@ -378,7 +395,7 @@ export function createFarm() {
     for (const z of [-.06, .96]) tractorPart(new T.BoxGeometry(.08, 1.12, .08), trim, x, 1.58, z)
     tractorPart(new T.BoxGeometry(.045, .86, .9), glass, x * 1.04, 1.62, .45)
   }
-  tractorPart(new T.BoxGeometry(1.32, .1, 1.42), tractorPaint, 0, 2.16, .45)
+  tractorPart(new RoundedBoxGeometry(1.32,.1,1.42,1,.045), tractorPaint, 0, 2.16, .45)
   tractorPart(new T.BoxGeometry(1.05, .8, .045), glass, 0, 1.62, -.08)
   tractorPart(new T.BoxGeometry(1.05, .8, .045), glass, 0, 1.62, .98)
   tractorPart(new T.BoxGeometry(.46, .16, .46), fabric, 0, 1.12, .36)
@@ -404,6 +421,15 @@ export function createFarm() {
           x, radius + Math.cos(angle) * radius, z + Math.sin(angle) * radius)
         tread.rotation.x = angle
       }
+      const outer=x+side*(width*.5+.021)
+      const hub=tractorPart(new T.CylinderGeometry(radius*.24,radius*.24,.12,12),tractorPaint,outer,radius,z)
+      hub.rotation.z=Math.PI/2
+      const ring=tractorPart(new T.TorusGeometry(radius*.52,.025,5,20),trim,outer,radius,z)
+      ring.rotation.y=Math.PI/2
+      for(let j=0;j<6;j++){
+        const a=Math.PI*j/3
+        tractorPart(new T.CylinderGeometry(.026,.026,.057,6),rubber,outer,radius+Math.cos(a)*radius*.34,z+Math.sin(a)*radius*.34).rotation.z=Math.PI/2
+      }
       // Wheel offsets are local to the translated and rotated tractor.
       tire.updateWorldMatrix(true, false)
       blockers.push(new T.Box3().setFromObject(tire))
@@ -420,6 +446,12 @@ export function createFarm() {
   tractorPart(new T.BoxGeometry(.34, .3, .28), metal, 0, .66, 1.5)
   blockers.push(new T.Box3(new T.Vector3(6.15, 0, 1.0), new T.Vector3(7.85, 2.2, 4.0)))
   occluders.push(tractor.children[0] as T.Mesh, tractor.children[1] as T.Mesh, tractor.children[13] as T.Mesh)
+  for(const s of [-1,1]){
+    tractorPart(new T.CylinderGeometry(.04,.04,.48,7),metal,s*.64,1.77,-.085).rotation.z=-s*1.19
+    tractorPart(new RoundedBoxGeometry(.16,.274,.063,1,.03),trim,s*.838,1.874,-.085)
+    tractorPart(new T.TorusGeometry(.098,.021,7,14),metal,s*.369,1.06,-1.623)
+    for(let i=0;i<7;i++)tractorPart(new T.BoxGeometry(.032,.19,.041),rubber,s*.522,1.064,-1.27+.1*i).rotation.x=.26
+  }
   rigid(tractor)
 
   block(8.3, -4.6, 2.4, 1.15, 1.08, timber, 0, true)
@@ -776,6 +808,6 @@ export function createFarm() {
   props.add('wooden_broom', { x: -.42, z: -5.91, y: .005, size: 1.53, turn: -Math.PI / 2 })
   props.add('compost_bag_02', { x: -7.48, z: -6.88, y: .005, size: .69, solid: true })
   dressYard(scene, props)
-  const propsReady = Promise.all([furnitureReady, props.ready(), fuel.ready]).then(() => { moon.shadow.needsUpdate = true })
+  const propsReady = Promise.all([furnitureReady, props.ready(), fuel.ready]).then(() => { rat=scene.getObjectByName('rural:street_rat');moon.shadow.needsUpdate = true })
   return { fuel, animateHerd, scene, blockers, occluders, moon, shedLamp, bulb, lampSwitch, propsReady, crate: { group: crate, lid: crateHinge } }
 }

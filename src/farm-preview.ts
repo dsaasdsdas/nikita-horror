@@ -6,7 +6,9 @@ import {displays} from './showcase'
 import {fieldKit} from './echo13'
 import {createRadio} from './radio'
 import {forestView,prepareView} from "./render-budget"
-import {tilesReady} from "./surfaces"
+import {cinema} from './cinema25'
+import {fieldLight} from './handlight'
+import {tilesReady,surfaceRelief} from "./surfaces"
 import {flight,storm} from './sky'
 import {batchScenery,meadow,underground} from './terrain'
 import {boutique,hands,type Wallet} from './beta'
@@ -23,6 +25,8 @@ import { createHotbar } from './inventory-ui'
 import { createAudio } from './audio'
 import './farm-preview.css'
 import './night-ui.css'
+import './case25.css'
+import {traces,finales,requirements,unlocked,choices,lineAt} from './story25'
 
 const profiles = {
   Low: { resolution: .68, shadow: 0, distance: 25 },
@@ -65,7 +69,10 @@ const clamp = (value: unknown, fallback: number, low: number, high: number) =>
 const actionIds=['sprint','crouch','dart','decoy','discard']
 const validOrder=Array.isArray(stored.actionOrder)&&stored.actionOrder.length===actionIds.length&&actionIds.every(id=>stored.actionOrder.includes(id))
 const book=records(stored.records)
+const flags25=(n:unknown,max:number)=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=max?n:0
 const settings = {
+  film25:stored.film25!==false,
+  clues25:flags25(stored.clues25,511),ends25:flags25(stored.ends25,15),
   vertical:clamp(stored.vertical,1,.4,2),fov:clamp(stored.fov,67,55,90),
   autoRun:stored.autoRun===true,clock23:stored.clock23===true,
   reticle:clamp(stored.reticle,5,3,12),ring:stored.ring===true,mint:stored.mint===true,
@@ -134,6 +141,7 @@ const today=Math.floor(Date.now()/86400000)
 const manual=import.meta.env.VITE_ADMIN==='1'?Number(sessionStorage.getItem('layout20')):0
 const seed=Number.isInteger(manual)&&manual>0&&manual<=2147483646?manual:settings.daily?today:1+Math.floor(Math.random()*2147483645)
 const logbook=journal(stored.history,level,(trio?'Буся и Ася':rival.name)+(settings.nightmare?' · Кошмар':'')+(shift?' · сверхурочно':''))
+let skip25=false
 let movie:{start:number,draw:ReturnType<typeof film>,ending:boolean}|undefined
 document.title = 'Ночь ' + level + ' · ' + names[level - 1]
 const controls = Object.entries({
@@ -302,12 +310,13 @@ root.innerHTML = `
           <label>Шаги <input id="steps" type="range" min="0" max="1" step=".05"></label>
           <button type="button" id="stereoL">◀ Левый</button> <button type="button" id="stereoR">Правый ▶</button>
         </details>
+        <details class="prefs20" id="case25"><summary>Дело №17 · улики и концовки</summary><section></section></details>
         <details class="prefs20" id="archive20"><summary>Журнал, повторы и сохранение</summary>
           <output id="ready20"></output>
           <label>Кошмар · дальние тайники и редкие подсказки <input id="nightmare" type="checkbox"></label>
           <label>Задание дня · пройди ночь без урона <input id="daily" type="checkbox"></label>
           <p>Общая расстановка №${today} · смена в 00:00 UTC. Изменение перезапустит меню.</p>
-          ${notesFound.every(Boolean)&&completed===3?'<details><summary>Эпилог · Вторая касса</summary><p>03:01. На обороте чека три подписи. Почерк у всех один. Никита снимает бейдж с кассы и выходит на свет. Впервые колокол звонит за его спиной. Кассир смотрит на часы и вычёркивает семнадцатую смену.</p></details>':''}
+
           <button type="button" id="export20">Экспорт</button>
           <label>Импорт JSON <input type="file" id="import20" accept=".json"></label>
           <button type="button" id="intro20" ${!introSeen?'hidden':''}>Предыстория</button>
@@ -315,6 +324,7 @@ root.innerHTML = `
           <div id="runs20"></div>
         </details>
         <label>Фото жетона <input id="coin-image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <label ${coarse?'hidden':''}>Киноэффекты · High / Ultra <input id="film25" type="checkbox"></label>
         <label>Графика <select id="menu-profile">
           ${Object.keys(profiles).map(name => '<option>' + name + '</option>').join('')}
         </select></label>
@@ -347,10 +357,46 @@ root.innerHTML = `
       <p id="note-text"></p>
       <button id="note-close" type="button">Закрыть</button>
     </article>
-  </div>`
+  </div><aside id="cue25"></aside><dialog id="verdict25"></dialog>`
 
 const find = <E extends HTMLElement = HTMLElement>(id: string) => root.querySelector<E>('#' + id)!
 const overlay = find('farm-start')
+const evidence=()=>traces.map((_,i)=>i<3?notesFound[i]:Boolean(settings.clues25&(1<<i)))
+const file25=find('case25')
+file25.ontoggle=()=>{
+ const flags=evidence()
+ const row=(name:string,text:string,got:boolean)=>got?'<details><summary>✓ '+name+'</summary><p>'+text+'</p></details>':'<p>○ '+name+'</p>'
+ file25.querySelector('section')!.innerHTML='<h4>ВЫЗОВ · '+flags.slice(0,6).filter(Boolean).length+'/6</h4>'+
+ traces.map(([name,text],i)=>(i===6?'<h4>ВОЗВРАТ · '+flags.slice(6).filter(Boolean).length+'/3</h4>':'')+row(name,text,flags[i])).join('')+
+ '<h4>КОНЦОВКИ</h4>'+finales.map(([title,time,text],i)=>row(requirements[i],time+' · '+title+'\n'+text,!!(settings.ends25&(1<<i)))).join('')
+}
+function verdict(id?:number){
+ const dialog=find<HTMLDialogElement>('verdict25')
+ dialog.replaceChildren()
+ const node=(tag:string,text:string)=>{
+   const el=document.createElement(tag);el.textContent=text;dialog.append(el);return el
+ }
+ dialog.oncancel=e=>{if(id===undefined)e.preventDefault()}
+ if(id===undefined){
+   node('header','МАГНУЗ   /   КАССА 03   /   03:00')
+   node('h2','Входящий вызов')
+   node('p','На телефоне имя Лёхи. В динамике два свистка. Под ладонью шуршит чек. На этот раз ты помнишь, что будет дальше.')
+   const flags=evidence(),ok=unlocked(flags)
+   choices.forEach((name,i)=>{
+     const n=i===1?flags.slice(0,6):flags.slice(6)
+     const btn=node('button',name+(ok[i]?'':' · '+(i===1?'улики ':'встречи ')+n.filter(Boolean).length+'/'+n.length)) as HTMLButtonElement
+     btn.disabled=!ok[i];btn.onclick=()=>verdict(i)
+   })
+ }else{
+   settings.ends25|=1<<id;save()
+   const [title,time,text]=finales[id]
+   node('header','СМЕНА 17   /   '+time+'   /   ФИНАЛ 0'+(id+1))
+   node('h2',title);node('p',text)
+   node('button','Продолжить').onclick=()=>dialog.close()
+ }
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0;dialog.querySelector('button')?.focus({preventScroll:true})
+}
 const launchTime=new Date()
 const ticketNight=launchTime.getHours()===3&&launchTime.getMinutes()===0
 function secretReceipt(){
@@ -535,7 +581,7 @@ function refreshBindings() {
     const key = button.dataset.bind as keyof typeof defaultKeys
     button.textContent = pendingBinding === key ? 'Нажмите клавишу' : settings.keys[key]
   }
-  find('control-hint').textContent = (level<=2?'Ложные шаги G · ':'')+controls.filter(([key])=>level!==3||key!=='dart').map(([key, label]) => label + ' ' + settings.keys[key]).join(' · ')
+  find('control-hint').textContent = (level<=2? 'Ложные шаги G · ':'')+(coarse?'':'Фонарь L · Оглянуться R · ')+controls.filter(([key])=>level!==3||key!=='dart').map(([key, label]) => label + ' ' + settings.keys[key]).join(' · ')
 }
 refreshBindings()
 root.addEventListener('click', event => {
@@ -547,7 +593,7 @@ window.addEventListener('keydown', event => {
   if (!pendingBinding || (form.hidden && controlsPanel.hidden) || event.repeat) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (!/^(KeyQ|KeyG|F8|Digit[123]|Numpad[123])$/.test(event.code) && event.code !== 'F2' && event.code !== 'Escape' && event.code !== 'Tab' && event.code !== 'Unidentified') {
+  if (!/^(KeyQ|KeyG|KeyL|F8|Digit[123]|Numpad[123])$/.test(event.code) && event.code !== 'F2' && event.code !== 'Escape' && event.code !== 'Tab' && event.code !== 'Unidentified') {
     const previous = settings.keys[pendingBinding]
     const duplicate = controls.find(([key]) => key !== pendingBinding && settings.keys[key] === event.code)
     if (duplicate) settings.keys[duplicate[0]] = previous
@@ -606,7 +652,7 @@ nightmare.onchange=()=>{settings.nightmare=nightmare.checked;settings.daily=fals
 const daily=find<HTMLInputElement>('daily')
 daily.checked=settings.daily
 daily.onchange=()=>{settings.daily=daily.checked;settings.nightmare=false;save();sessionStorage.removeItem('layout20');location.reload()}
-for(const key of ['ring','mint','autoRun','clock23','captions','leftHand','doubleRun','hints','gentle'] as const){
+for(const key of ['film25','ring','mint','autoRun','clock23','captions','leftHand','doubleRun','hints','gentle'] as const){
  const box=find<HTMLInputElement>(key)
  box.checked=settings[key]
  const update=()=>{settings[key]=box.checked;root.classList.toggle(key==='doubleRun'?'double-run':key,box.checked)}
@@ -646,7 +692,7 @@ find('shop').onclick=()=>{bonus();save();openShop(false)}
 find('roster').onclick=()=>{bonus();save();openShop(true)}
 function runFilm(ending:boolean){
   if(!replay&&!ending&&introSeen){openBriefing();return}
-  if(!ending){introSeen=true;save()}
+
   show(story)
   story.hidden=ending
   finaleOverlay.hidden=!ending
@@ -660,6 +706,8 @@ function endFilm(){
   if(!movie)return
   const ending=movie.ending
   movie=undefined
+  if(!ending)introSeen=true
+  find("cue25").textContent=""
   storyVoice.stop()
   root.classList.remove('fade-out')
   gameAudio.play('finale_stop')
@@ -670,6 +718,7 @@ function endFilm(){
   save()
   if(replay){replay=false;show(menu);return}
   show(ending?loop:controlsPanel)
+  if(ending&&!skip25)verdict(0)
 }
 find('cycle').onclick=()=>{
   if(completed<3)return
@@ -818,7 +867,12 @@ async function boot() {
   const farm = level === 1 ? (await import('./farm')).createFarm() : undefined
   const other = farm ? undefined : await import('./night-maps').then(m => level===4?m.createJunction(true):level===3?m.forest(seed):m.coast())
   const map = farm ?? other!
-  const kit13=fieldKit(level,map.scene,map.blockers,renderer,()=>settings.effectsOn?settings.effects*settings.volume:0,wallet.skin,settings.daily||manual>0?seed:undefined)
+  function clue(index:number){
+    if(practice||settings.clues25&(1<<index))return
+    settings.clues25|=1<<index
+    save()
+  }
+  const kit13=fieldKit(level,map.scene,map.blockers,renderer,()=>settings.effectsOn?settings.effects*settings.volume:0,wallet.skin,settings.daily||manual>0?seed:undefined,clue)
   if(level<4)find('briefing').querySelector('h2')!.textContent+=' · '+map.scene.name
   batchScenery(map.scene)
   if(level<4)meadow(map.scene,map.blockers,!!farm,level===3)
@@ -826,6 +880,12 @@ async function boot() {
   const { scene, blockers, occluders, moon, propsReady } = map
   loadingStep('Подготовка моделей…', 72)
   const camera = new T.PerspectiveCamera(67, 1, .06, 50)
+  const pc=()=>!coarse&&(settings.profile==='High'||settings.profile==='Ultra')
+  const filmFX=coarse?undefined:cinema(renderer,camera,scene)
+  const torch=coarse?undefined:fieldLight(camera)
+  let economy=false
+  let shining=false,shadowAt=0
+  let relief:ReturnType<typeof surfaceRelief>|undefined
   const ray = new T.Raycaster()
   const vector = new T.Vector3()
   const center = new T.Vector2()
@@ -854,7 +914,11 @@ async function boot() {
     camera.far=distance+7;camera.updateProjectionMatrix()
     scene.userData.budget=quality
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,base.resolution)*adaptiveScale)
-    const size=Math.min(base.shadow,quality===0?2048:quality===1?1024:512)
+    const size=pc()&&!economy?Math.min(base.shadow*2,renderer.capabilities.maxTextureSize):Math.min(base.shadow,quality===0?2048:quality===1?1024:512)
+    scene.userData.pc25=pc()
+    if(torch)torch.light.castShadow=pc()
+    if(pc()&&canStart&&!relief)relief=surfaceRelief(scene,renderer.capabilities.getMaxAnisotropy())
+    relief?.(pc()&&!economy)
     renderer.shadowMap.enabled=size>0&&quality<3
     if(size&&moon.shadow.mapSize.x!==size){
       moon.shadow.map?.dispose();moon.shadow.map=null;moon.shadow.mapSize.setScalar(size)
@@ -862,7 +926,7 @@ async function boot() {
     renderer.shadowMap.needsUpdate=moon.shadow.needsUpdate=true
   }
   applyProfile = () => {
-    adaptiveScale=1;quality=stable=0
+    adaptiveScale=1;quality=stable=0;economy=false
 
     for (const item of scene.children) {
       if(item instanceof T.InstancedMesh&&item.name==='meadow')item.count=Math.floor(item.userData.fullCount*(settings.profile==='Low'?.36:settings.profile==='Medium'?.7:1))
@@ -897,7 +961,7 @@ async function boot() {
     kit13.stop();radio.stop();for(const [id,s] of clips)if(id!=='loss')s.pause()
     root.classList.remove('spent','at-sea','is-hidden')
     started = false
-    player.stop()
+    player.stop();torch?.hide()
     hold(undefined,false,0);find('exit-hide').hidden=true
     noteOverlay.hidden=true
     showCountdown(0)
@@ -950,7 +1014,7 @@ async function boot() {
       currentNight = Math.min(level + 1, 3)
       save()
     }
-    if(win&&level===3){voice.hero(11);window.setTimeout(()=>{voice.stop();runFilm(true)},2350);return}
+    if(win&&level===3){skip25=skipped;voice.hero(11);window.setTimeout(()=>{voice.stop();runFilm(true)},2350);return}
     find('result-title').textContent=win?(level===4?'Смена окончена':'Ночь пройдена'):'Пойман'
     find('result-text').textContent = message+reward+(win?'':level===2?'\nПопробуй другой сигнал — маяк или колокол.':'\nСначала оторвись от погони, потом прячься.')
     const primary = find<HTMLButtonElement>('result-primary')
@@ -977,6 +1041,7 @@ async function boot() {
       location.href = location.pathname
     }
     show(result)
+    if(level===4&&!skipped)verdict(win?undefined:2)
   }
 
   const avatar = createNikita(wallet.skin)
@@ -1049,6 +1114,7 @@ async function boot() {
       return true
     },
     sfx: (name, distance, hunter) => gameAudio.play(name, distance, hunter),
+    clue,
     note: {
       found: notesFound[level - 1],
       collect: () => { if(practice)return;notesFound[level - 1] = true; save() },
@@ -1071,6 +1137,7 @@ async function boot() {
     const action = night.action()
     if (action) {
       const wasHidden=night.hud().hidden
+      torch?.touch(action.label)
       action.act()
       if(!wasHidden&&night.hud().hidden){
         restoreMouse=document.pointerLockElement===canvas
@@ -1118,6 +1185,9 @@ async function boot() {
     }
     if (!started || event.repeat || night.finished()||!noteOverlay.hidden) return
     if(pausedAt||document.querySelector('dialog[open]'))return
+    if(event.code==='KeyL'&&torch&&!Object.values(settings.keys).includes(event.code)){
+      torch.toggle();gameAudio.play('pickup')
+    }
     if(event.code==='KeyG')night.decoy()
     if (/^(Digit|Numpad)[123]$/.test(event.code)){
       if(enterDigit(Number(event.code.slice(-1))-1))return
@@ -1463,6 +1533,8 @@ async function boot() {
       const time=Math.max(0,now-movie.start)/1000
       storyVoice.update()
       root.classList.toggle('fade-out',movie.ending&&time>26.7)
+      const cue=find('cue25'),line=lineAt(time,movie.ending)
+      if(cue.textContent!==line)cue.textContent=line
       if(movie.draw(renderer,time))endFilm()
       return
     }
@@ -1497,13 +1569,13 @@ async function boot() {
       night.update(dt,Math.min(elapsed/1000,.32))
       if(night.losing()&&started){
         root.classList.add('spent')
-        hold(undefined,false,0)
+        hold(undefined,false,0);torch?.hide()
         renderer.render(scene,camera)
         return
       }
       if(night.departing()){
         root.classList.toggle('at-sea',started)
-        hold(undefined,false,0)
+        hold(undefined,false,0);torch?.hide()
         if(started){
           feedback.textContent=night.hud().feedback
           feedback.hidden=!feedback.textContent
@@ -1581,6 +1653,7 @@ async function boot() {
       const age=night.drinkAge()
       const selected=extraHand||state.quick[state.selected]?.id
       hold(state.hidden?undefined:night.hand(age<1100?'vodka':selected??''),player.thirdPerson,age<1100?Math.sin(Math.PI*age/1100):0)
+      shining=torch?.update(now,player.speed,player.sprinting,player.thirdPerson,state.hidden,state.damage,state.chaseActive,player.lookingBack,settings.gentle)??false
       hotbar.update(state.quick, extraHand?state.quick.findIndex(i=>i?.id===extraHand):state.selected, state.partStates)
       showCountdown(state.countdown)
       if (feedback.textContent !== state.feedback) feedback.textContent = state.feedback
@@ -1630,7 +1703,9 @@ async function boot() {
       const next=Math.max(floor,Math.min(1,adaptiveScale+(slow?(p95>45?-.105:-.055):stable>=3?.035:0)))
       if(Math.abs(next-adaptiveScale)>.001){
         adaptiveScale=next
-        const tier=coarse?(next<.65?3:next<.8?2:next<.94?1:0):0
+        const reduced=!coarse&&settings.profile==='High'&&(economy?next<.91:next<=.68)
+        economy=reduced
+        const tier=reduced?1:coarse?(next<.65?3:next<.8?2:next<.94?1:0):0
         if(quality!==tier){quality=tier;adjust()}
         else renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[settings.profile].resolution)*next)
       }
@@ -1647,7 +1722,14 @@ async function boot() {
       samples.length = 0
       sampledMs = 0
     }
-    renderer.render(scene,camera)
+    if(pc()&&(shining||!economy&&now>=shadowAt)){
+      renderer.shadowMap.needsUpdate=true
+      moon.shadow.autoUpdate=false
+      moon.shadow.needsUpdate=now>=shadowAt
+      if(moon.shadow.needsUpdate)shadowAt=now+(adaptiveScale<.78?850:145)
+    }
+    if(pc()&&!economy&&filmFX&&settings.film25)filmFX(now,shining,settings.gentle)
+    else renderer.render(scene,camera)
   }
 
   renderer.setAnimationLoop(frame)
@@ -1658,6 +1740,10 @@ async function boot() {
   if(level===3)forestView(scene)
   if(level===1||level===2)prepareView(scene,camera,blockers,level===1)
   await tilesReady()
+  if(pc()){
+    relief=surfaceRelief(scene,renderer.capabilities.getMaxAnisotropy())
+    if(renderer.extensions.has('KHR_parallel_shader_compile'))await renderer.compileAsync(scene,camera)
+  }
   if(!await verified)throw new Error("Не удалось проверить ресурсы.")
   caption = propCaption(scene, camera, occluders)
   applyProfile()
@@ -1688,7 +1774,7 @@ if(import.meta.env.PROD&&'serviceWorker' in navigator&&location.protocol.startsW
      const sw=navigator.serviceWorker.controller
      if(!sw)return
      const channel=new MessageChannel()
-     channel.port1.onmessage=e=>{if(e.data===24)find('ready20').textContent='Можно играть без сети · v24';channel.port1.close()}
+     channel.port1.onmessage=e=>{if(e.data===25)find('ready20').textContent='Можно играть без сети · v25';channel.port1.close()}
      sw.postMessage('offline-status',[channel.port2])
    }catch{find('ready20').textContent='Не удалось проверить кэш'}
  }

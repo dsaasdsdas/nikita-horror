@@ -1,3 +1,4 @@
+import {papers} from './story25'
 import {routes,lanes,clearing,forestry,hides} from './forest-trails'
 import {relay} from './relay'
 import {board} from './forest14'
@@ -584,6 +585,18 @@ export function createJunction(store:boolean){
         box(x,3.562,z,2.23,.035,.43,z===4?amber:cold)
       }
     }
+    // Stacked drinks in the windows. The shelves share two instanced draws.
+    const cans=new T.InstancedMesh(new T.CylinderGeometry(.104,.104,.323,10),new T.MeshStandardMaterial({roughness:.36,metalness:.48}),144)
+    const rims=new T.InstancedMesh(new T.CylinderGeometry(.107,.107,.021,10),new T.MeshStandardMaterial({color:0xc2bda5,roughness:.32,metalness:.6}),144)
+    const canPose=new T.Matrix4()
+    for(let i=0;i<144;i++){
+      const x=3.92+(i%36)*.296,y=.58+Math.floor(i/36)*.465
+      cans.setMatrixAt(i,canPose.makeTranslation(x,y,-11.876))
+      rims.setMatrixAt(i,canPose.makeTranslation(x,y+.153,-11.876))
+      cans.setColorAt(i,new T.Color([0xbc4622,0xe29d28,0x337984,0x9c2c24][Math.floor(i/9)%4]))
+    }
+    scene.add(cans,rims)
+    for(let j=0;j<4;j++)box(9.1,.397+j*.465,-11.852,11.02,.04,.32,metal)
     // Rear cold cases
     for(const side of [-1,1]){
       const x=side*9
@@ -646,8 +659,15 @@ export function createJunction(store:boolean){
       box(x,1,9,2.8,.1,1.32,black)
       box(x,1.26,9,.69,.43,.42,metal)
       box(x,1.31,9.23,.57,.23,.04,black)
+      box(x+.823,1.1,9.27,.45,.12,.43,metal)
+      for(let j=0;j<12;j++)box(x+.679+j%4*.097,1.172,9.159+Math.floor(j/4)*.109,.078,.04,.077,j===11?red:black)
+      const roll=new T.Mesh(new T.CylinderGeometry(.132,.132,.276,14),cream)
+      roll.rotation.z=Math.PI/2;roll.position.set(x-.706,1.17,8.94);scene.add(roll)
+      box(x-.706,1.06,9.37,.244,.017,.644,cream)
+      box(x-.706,.871,9.68,.244,.386,.017,cream)
+      for(let j=0;j<6;j++)box(x-.706,.986-j*.048,9.693,j===5?.078:.189,.011,.008,black)
       sign(scene,x===10?'03 : 00':'ЗАКРЫТО',x,1.31,9.26,.55,'#8de4c8')
-      sign(scene,x===10?'КАССА  01':'КАССА  02',x,.63,9.65,1.79)
+      sign(scene,x===10?'КАССА  03':'КАССА  02',x,.63,9.65,1.79)
     }
     box(0,3.13,-12.88,5.9,.84,.21,red)
     sign(scene,'М А Г Н У З',0,3.18,-12.75,4.4,'#ffb171').name='store-sign'
@@ -751,6 +771,23 @@ export function coast(){
  const sea=new T.MeshBasicMaterial({map:tile("sea",11,5),vertexColors:true})
  const water=shape(new T.PlaneGeometry(180,48,88,36),sea,0,-.31,-31)
  water.rotation.x=-Math.PI/2
+ const glitter={value:0},sweep={value:0}
+ if(!matchMedia('(pointer:coarse)').matches)sea.onBeforeCompile=shader=>{
+   shader.uniforms.seaTime=glitter;shader.uniforms.beacon=sweep
+   shader.vertexShader='varying vec3 seaP;\n'+shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nseaP=(modelMatrix*vec4(transformed,1.)).xyz;')
+   shader.fragmentShader='varying vec3 seaP; uniform float seaTime,beacon;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+     vec3 toEye=normalize(cameraPosition-seaP);
+     vec3 n=normalize(vec3(.09*sin(seaP.x*1.9+seaTime)+.035*cos(seaP.z*9.),1.,.115*sin(seaP.z*3.1-seaTime*1.84)+.045*cos(seaP.x*6.+seaTime)));
+     vec3 reflected=reflect(-toEye,n);
+     float fresnel=pow(1.-clamp(dot(toEye,n),0.,1.),4.);
+     float lunar=pow(max(0.,dot(reflected,normalize(vec3(6.,9.,-19.)-seaP))),38.);
+     vec3 lightDir=normalize(vec3(-12.,11.8,-6.)-seaP);
+     float arc=pow(max(0.,dot(-normalize(lightDir.xz),vec2(sin(seaTime*.87),cos(seaTime*.87)))),48.);
+     outgoingLight=mix(outgoingLight,vec3(.039,.101,.132),.58*fresnel)+vec3(.86,.91,1.)*.62*lunar;
+     outgoingLight+=vec3(1.,.72,.34)*beacon*arc*(.26+pow(max(0.,dot(lightDir,reflected)),14.));
+     #include <opaque_fragment>
+   `)
+ }
  const pos=water.geometry.getAttribute('position')
  const ripple=new T.BufferAttribute(new Float32Array(pos.count*3),3).setUsage(T.DynamicDrawUsage)
  water.geometry.setAttribute('color',ripple)
@@ -787,6 +824,12 @@ export function coast(){
  drum(-12,11,-6,1.72,1.72,.24,tar)
  drum(-12,13,-6,.12,1.6,1.02,paint)
  const lens=drum(-12,11.8,-6,1,1,1.37,tar)
+ for(let i=0;i<10;i++){
+   const a=i*Math.PI/5
+   drum(-12+Math.sin(a)*1.57,11.51,-6+Math.cos(a)*1.57,.034,.045,.93,tar)
+   drum(-12+Math.sin(a)*1.02,11.8,-6+Math.cos(a)*1.02,.043,.047,1.4,tar)
+ }
+ for(const y of [11.52,11.98])shape(new T.TorusGeometry(1.57,.034,6,30),ivory,-12,y,-6).rotation.x=Math.PI/2
  const ray=new T.Group();scene.add(ray);ray.position.set(-12,11.8,-6)
  const beam=shape(new T.CylinderGeometry(3,.28,26,24,1,true),new T.MeshBasicMaterial({color:0xffedac,transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false}),0,-2,13,ray)
  beam.rotation.x=1.73
@@ -810,7 +853,9 @@ export function coast(){
  sign(scene,'ТУМАННЫЙ КОЛОКОЛ',12,3.21,-4.82,2.85)
  const bell=new T.Group();scene.add(bell);bell.position.set(12,3,-5)
  shape(new T.CylinderGeometry(.13,.14,.54,8),tar,0,-.2,0,bell)
- shape(new T.CylinderGeometry(.3,.62,.8,14),brass,0,-.85,0,bell)
+ const profile=[[.1,0],[.31,-.07],[.36,-.18],[.4,-.48],[.5,-.69],[.65,-.79],[.65,-.85],[.59,-.84],[.45,-.69],[.35,-.49],[.25,-.11],[.1,0]]
+ shape(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),24),brass,0,-.4,0,bell)
+ for(const [h,r] of [[-.61,.369],[-1.08,.51]])shape(new T.TorusGeometry(r,.024,5,24),brass,0,h,0,bell).rotation.x=Math.PI/2
  shape(new T.CylinderGeometry(.68,.72,.11,14),brass,0,-1.23,0,bell)
  shape(new T.SphereGeometry(.15,10,7),tar,0,-1.42,0,bell)
  const cord=shape(new T.CylinderGeometry(.032,.032,1.28,7),ivory,0,-2,0,bell)
@@ -980,6 +1025,30 @@ export function coast(){
  part(.34,1.96,0,3.4,.15,2.29,paint)
  part(0,2.56,0,.09,1.29,.09,tar);part(0,3.19,0,.23,.22,.23,glow)
  for(const x of [-2.4,-1.3,1.3,2.4])shape(new T.TorusGeometry(.28,.11,8,14),tar,x,.37,1.21,ship)
+ for(const x of [-2.41,2.4]){
+  for(const z of [-1,1]){
+    part(x,1.06,z,1.15,.048,.048,brass)
+    for(const s of [-1,1])part(x+s*.56,.81,z,.043,.5,.043,brass)
+  }
+  part(x,1.06,0,.048,.048,2,brass)
+ }
+ const mast=shape(new T.CylinderGeometry(.021,.028,2.4,8),tar,.18,2.63,0,ship)
+ mast.rotation.z=.08
+ part(0,2.68,0,1.08,.044,.061,ivory)
+ const lampGlass=new T.MeshBasicMaterial({color:0xff9e4f})
+ shape(new T.CylinderGeometry(.12,.122,.16,10),lampGlass,.1,3.83,0,ship)
+ for(const x of [-.67,.31,1.28]){
+    const blade=part(x,1.46,1.002,.027,.41,.035,ivory)
+    blade.rotation.z=-.66
+ }
+ for(const s of [-1,1]){
+    part(.32,.54,s*1.18,5.83,.078,.073,tar)
+    part(.29,1.888,s*1.01,3.24,.088,.054,ivory)
+    shape(new T.SphereGeometry(.094,8,6),new T.MeshBasicMaterial({color:s<0?0xc22323:0x47daac}),1.74,2.066,s*.938,ship)
+ }
+ const floatRing=shape(new T.TorusGeometry(.24,.065,7,24),paint,-1.62,1.22,1.09,ship)
+ for(let i=0;i<4;i++)shape(new T.TorusGeometry(.24,.071,7,5,.36),ivory,0,0,0,floatRing).rotation.z=i*Math.PI/2
+ shape(new T.CylinderGeometry(.013,.032,1.56,7),tar,1.38,2.74,0,ship).rotation.z=-.23
  sign(ship,'БЕРЕГОВАЯ СЛУЖБА',.3,.92,1.01,2.54)
  shape(new T.SphereGeometry(1.47,20,12),new T.MeshBasicMaterial({color:0xffe6c6,fog:false}),6,9,-19)
  const layout:NightLayout={
@@ -988,7 +1057,7 @@ export function coast(){
   supplies:[[3,3],[-3,9],[9,-4],[-9,-4]],bike:[0,0],gate:[0,-14],
   quest:[{id:'battery',itemName:'Аккумулятор',item:[10.73,8.08,.68],device:[-12,-2.69],deviceLabel:'Подключить питание маяка',hint:'На западе берег обслуживал электрик.',success:'Свет маяка заметили в море.'}],
   extras:[{id:'rope',itemName:'Фал',item:[7.33,8.36,.84],device:[12,-4.67],deviceLabel:'Привязать фал и ударить в колокол',success:'С катера услышали звон.'}],
-  secret:{point:[-2,6],title:'Журнал сигналов',text:'Катер дежурит за мысом. Подай свет маяком или найди журнал на контейнере 03 и звони по нему. Когда увидишь его огни, иди на край причала № 1. Сам по себе сигнал тебя не спасёт.'},
+  secret:{point:[-2,6],title:'Журнал сигналов',text:papers[1]+' Катер дежурит за мысом. Подай свет маяком или найди журнал на контейнере 03 и звони по нему. Когда увидишь его огни, иди на край причала № 1. Сам по себе сигнал тебя не спасёт.'},
   tide(t,method,elapsed,depart){
    const light=method==='battery'
    ray.visible=installed.visible=light;lens.material=light?glow:tar;ray.rotation.y=t*.87
@@ -1006,7 +1075,8 @@ export function coast(){
    ripple.needsUpdate=true
    pos.needsUpdate=true
 
-   sea.map!.offset.x=t*.026
+   sea.map!.offset.x=t*.026;glitter.value=t;sweep.value=Number(light)
+   lampGlass.color.setScalar(.28+.7*Math.max(0,Math.sin(t*4)))
    ship.visible=!!method
    ship.position.set((method==='rope'?1:-1)*17*(1-T.MathUtils.smoothstep(elapsed,0,6))+depart*1.4,-.23+.065*Math.sin(t*2),-16.04-depart*.54)
    ship.rotation.y=depart>0?.36*T.MathUtils.smoothstep(depart,0,1.7):0
@@ -1025,9 +1095,10 @@ export function forest(layoutSeed?:number){
  const bark=marineSurface(0x56372b),pine=marineSurface(0x254437),rust=marineSurface(0xa04322)
  const steel=marineSurface(0x344048),sand=marineSurface(0xb78b4b)
  const lit=new T.MeshBasicMaterial({color:0xffce81})
- const ground=box(0,-.18,0,132,.34,132,new T.MeshLambertMaterial({map:tile('coat',35,35),color:0x54603b}))
+ const earth=matchMedia('(pointer:coarse)').matches?T.MeshLambertMaterial:T.MeshStandardMaterial
+ const ground=box(0,-.18,0,132,.34,132,new earth({map:tile('coat',35,35),color:0x54603b}))
  ground.userData.terrain=true
- const trail=new T.MeshLambertMaterial({map:tile('coat',6,2),color:0x997755})
+ const trail=new earth({map:tile('coat',6,2),color:0x997755})
  const road=new T.InstancedMesh(new T.BoxGeometry(),trail,lanes.length)
  lanes.forEach(({x,z,length,angle},i)=>{
    road.setMatrixAt(i,new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(1.86,.012,length+.94)).setPosition(x,-.008,z))
@@ -1098,6 +1169,20 @@ export function forest(layoutSeed?:number){
  box(13,7.1,0,4.2,2,4.2,rust)
  box(13,7.3,2.12,3.8,.66,.05,lit)
  box(13,8.22,0,5,.26,5,steel)
+ for(const s of [-1,1]){
+  box(13+s*1.23,7.31,2.16,.095,.722,.092,bark)
+  box(13+s*2.116,7.31,.1,.049,.65,2.93,lit)
+  box(13+s*2.41,6.69,0,.076,.081,4.91,steel)
+  box(13+s*2.41,6.34,0,.076,.056,4.91,steel)
+  for(let j=0;j<6;j++)box(13+s*2.41,6.43,-2.36+j*.949,.071,.637,.071,steel)
+  box(13,6.69,s*2.411,4.9,.079,.077,steel)
+  box(13,6.34,s*2.411,4.9,.057,.077,steel)
+  for(let j=0;j<4;j++)box(11.57+j*.95,6.43,s*2.411,.07,.63,.07,steel)
+  box(13,4.53,s*2,4.36,.16,.13,bark).rotation.z=.446*s
+  box(13,4.53,s*2,4.36,.16,.13,bark).rotation.z=-.446*s
+ }
+ for(const x of [10.78,11.32])box(x,3,-2.18,.066,6,.067,steel)
+ for(let j=0;j<16;j++)box(11.05,.28+.36*j,-2.18,.55,.055,.085,steel)
  box(13,.59,0,2.2,1.18,1.3,rust,true)
  for(let i=0;i<7;i++)box(12.25+i*.12,.49,.67,.06,.65,.05,steel)
  board(scene,'РАДИО',13.49,.86,.69,1)
@@ -1134,7 +1219,7 @@ export function forest(layoutSeed?:number){
  const ripple=forestry(scene,blockers,trunks)
  const layout:NightLayout={trails:routes,hiding:hides,bounds:{minX:-22,maxX:22,minZ:-15,maxZ:15},start:[0,13],hunter:[-8,-5],patrol:[[16,-5],[10,-9],[6,4],[0,-10],[-8,-5],[-12,7],[-4,10],[0,3],[11,7],[16,1]],supplies:[[0,6],[0,9]],bike:[0,0],gate:[0,-14],
  trunks,relay:relay(scene,blockers,layoutSeed,ripple),quest:[],
- secret:{point:[-12,6.6],title:'Копия чека',text:'03:01. Смена №17. Итог — ноль. С обратной стороны записано твоим почерком «Я вышел. Теперь твоя очередь».'}}
+ secret:{point:[-12,6.6],title:'Копия чека',text:papers[2]+' 03:01. Смена №17. Итог — ноль. С обратной стороны записано твоим почерком «Я вышел. Теперь твоя очередь».'}}
  scene.updateMatrixWorld(true)
  return {...map,layout,surfaceAt:undefined}
 }

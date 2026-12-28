@@ -3,11 +3,11 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {patina,tile} from './surfaces'
 
 // Only merge rigid, untextured parts. Keep the original Mesh references for rays.
-export function rigid(parent:T.Group, moving:T.Mesh[]=[]){
+export function rigid(parent:T.Object3D, moving:T.Mesh[]=[]){
  const pieces:T.BufferGeometry[]=[]
  const sources:T.Mesh[]=[]
  for(const m of parent.children){
-  if(!(m instanceof T.Mesh)||moving.includes(m)||m.children.length||!m.visible)continue
+  if(!(m instanceof T.Mesh)||m.name==="eye"||moving.includes(m)||m.children.length||!m.visible)continue
   const mat=m.material
   if(!(mat instanceof T.MeshStandardMaterial)||mat.map||mat.transparent||mat.emissive.getHex()!==0||mat.metalness>.1)continue
   m.updateMatrix()

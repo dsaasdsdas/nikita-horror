@@ -127,6 +127,11 @@ export function createNikita(outfit=0) {
       for(let j=0;j<(outfit>=2?2:5);j++)oval(base,jacket,side*.018,-j*.086,0,.092-j*.004,.099,.106-j*.004)
       oval(base,seam,side*.016,outfit>=2?-.15:-.391,0,.073,.049,.081)
       oval(base,skin,side*.016,-.456,.01,.055,.083,.061)
+      for(let j=0;j<4;j++)oval(base,skin,side*.018,-.507+.004*j,-.021+j*.022,.028,.036,.014)
+      if(side<0){
+        part(base,new T.CylinderGeometry(.076,.076,.036,10),shoe,0,-.392,0)
+        strip(base,lining,-.065,-.392,.014,.021,.036,.043)
+      }
       oval(base,skin,-side*.024,-.445,.042,.026,.046,.026)
     }else{
       oval(base,pants,0,-.138,0,.112,.23,.124)
@@ -162,6 +167,9 @@ export function createNikita(outfit=0) {
   if(outfit===1)strip(torso,seam,0,.224,.219,.205,.065,.016)
   const arms:[T.Mesh,T.Mesh]=[limb(-1,true),limb(1,true)]
   const legs:[T.Mesh,T.Mesh]=[limb(-1,false),limb(1,false)]
+  rigid(head)
+  rigid(torso,arms)
+  for(const arm of arms)rigid(arm)
   return {group,head,arms,legs,height:1.62} satisfies CharacterRig
 }
 
@@ -172,6 +180,17 @@ export function animateWalk(rig: CharacterRig, speed: number, time: number, crou
   rig.legs[1].rotation.x = -phase * .75
   rig.arms[0].rotation.x = -phase * .6
   rig.arms[1].rotation.x = phase * .6
+  const run=T.MathUtils.smoothstep(speed,2.7,4.7)
+  const torso=rig.head.parent!
+  torso.rotation.x=.16*run+(crouch?.17:0)
+  torso.rotation.y=phase*.123
+  rig.head.rotation.x=-torso.rotation.x*.77+.015*Math.sin(time*2.5)
+  rig.arms[0].rotation.x-=run*.37
+  rig.arms[1].rotation.x-=run*.37
+  for(const eye of rig.head.children)if(eye.name==='eye'){
+    eye.userData.rest??=eye.scale.y
+    eye.scale.y=eye.userData.rest*(1-.96*Math.pow(Math.max(0,Math.sin(time*1.86)),280))
+  }
   rig.group.scale.y = crouch ? .82 : 1
   rig.head.rotation.y = Math.sin(time * .35) * .06 * (1 - gait)
 }
@@ -241,6 +260,16 @@ export function createHunterModel(kind:HunterKind,preview=false) {
   rig.pose=(time,travel,moving,chasing,searching)=>{
     gear.visible=preview||!!(equipped&bit)
     pose(time,travel,moving,chasing,searching)
+    const age=(time*1000-(rig.group.userData.strike??-1e4))/540
+    if(age>=0&&age<1){
+      const swing=Math.sin(age*Math.PI)
+      rig.arms[1].rotation.x-=swing*1.21;body.rotation.x+=swing*.28
+      rig.head.rotation.x-=swing*.13
+    }
+    if(rig.group.userData.stunned){
+      body.rotation.x=.48;rig.head.rotation.x=.36+.076*Math.sin(time*4)
+      rig.arms[0].rotation.x=rig.arms[1].rotation.x=.19
+    }
   }
   return rig
 }
@@ -282,6 +311,7 @@ function originalOwl(kind:string){
   const tag = part(torso, new T.CylinderGeometry(.049, .049, .02, dog ? 8 : 4), brass, 0, .31, .245)
   tag.rotation.x = Math.PI / 2
   const ears: T.Mesh[] = []
+  const elbows:T.Bone[]=[],knees:T.Bone[]=[]
   const arms: T.Mesh[] = []
   const legs: T.Mesh[] = []
   for (const side of [-1, 1]) {
@@ -303,21 +333,22 @@ function originalOwl(kind:string){
     cheek.scale.set(1.15, .79, .84)
     part(head, new T.SphereGeometry(.009, 5, 4), brass, side * .096, .062, .261)
     part(head, new T.ConeGeometry(.048,.12,5), shadow, side * .158, .245, .015)
-    const arm = part(torso, new T.CapsuleGeometry(.075, .42, 3, 8), fur, side * .31, .02, .02)
-    arm.geometry.translate(0, -.18, 0)
-    arm.position.y += .18
-    arm.rotation.z = side * .1
-    part(arm, new T.CylinderGeometry(.081, .08, .069, 9), cloth, 0, -.366, 0)
-    arms.push(arm)
-    const hand = part(torso, new T.SphereGeometry(.085, 8, 6), furLight, side * .34, -.25, .04)
-    arm.attach(hand)
-    const leg = part(group, new T.CapsuleGeometry(.1, .5, 3, 8), fur, side * .13, .63, 0)
-    leg.geometry.translate(0, -.27, 0)
-    legs.push(leg)
-    part(leg, new T.BoxGeometry(.18, .08, .3), furLight, 0, -.58, .06)
-    for (let claw = -1; claw <= 1; claw++) {
-      part(leg, new T.ConeGeometry(.016, .07, 4), surface(0xd9d2c2, .5), claw * .05, -.6, .2)
-        .rotation.x = Math.PI / 2
+    const arm = part(torso, new T.CapsuleGeometry(.085,.18,3,8),fur,side*.31,.2,.02)
+    arm.geometry.translate(0,-.104,0);arm.rotation.z=side*.16;arms.push(arm)
+    const elbow=new T.Bone()
+    arm.add(elbow);elbow.position.y=-.23;elbows.push(elbow)
+    part(elbow,new T.CapsuleGeometry(.079,.111,3,8),fur,0,-.083,0)
+    part(elbow,new T.SphereGeometry(.092,8,6),furLight,0,-.227,.034)
+    const leg=part(group,new T.CapsuleGeometry(.119,.177,3,8),fur,side*.132,.68,0)
+    legs.push(leg);leg.geometry.translate(0,-.123,0)
+    const knee=new T.Bone()
+    leg.add(knee);knee.position.y=-.29;knees.push(knee)
+    part(knee,new T.CapsuleGeometry(.084,.152,3,8),fur,0,-.133,-.012)
+    part(knee,new T.SphereGeometry(1,9,7),furLight,0,-.293,.048).scale.set(.108,.083,.162)
+    for(let i=-1;i<=1;i++){
+      part(knee,new T.IcosahedronGeometry(1,0),shadow,i*.066,-.313,.149).scale.set(.051,.046,.081)
+      part(knee,new T.ConeGeometry(.016,.054,5),furLight,i*.066,-.321,.231).rotation.x=Math.PI/2
+      part(elbow,new T.IcosahedronGeometry(1,0),furLight,i*.052,-.274,.064).scale.set(.038,.065,.044)
     }
   }
   part(torso, new T.TorusGeometry(.235, .028, 6, 14), cloth, 0, .38, 0).rotation.x = Math.PI / 2
@@ -380,7 +411,7 @@ function originalOwl(kind:string){
       tuft.rotation.set(.46,0,-side*(2.08+i*.22))
       const mane=part(torso,new T.ConeGeometry(.137,.39,5),i===0?shadow:fur,side*(.25-i*.048),.307-i*.073,.006)
       mane.rotation.z=-side*(2.38+i*.14)
-      part(arms[side===1?1:0],new T.ConeGeometry(.014,.081,5),frost,(i-1)*.039,-.541,.053).rotation.x=2.74
+      part(elbows[side===1?1:0],new T.ConeGeometry(.014,.081,5),frost,(i-1)*.052,-.332,.079).rotation.x=2.74
     }
     const ruff=part(torso,new T.ConeGeometry(.121,.39,6),frost,side*.066,.22,.19)
     ruff.rotation.z=-side*2.88
@@ -397,7 +428,7 @@ function originalOwl(kind:string){
     part(pendant,new T.BoxGeometry(.012,.065,.01),charcoal,.016*s,-.044,.01).rotation.z=s*.35
     const shoulder=part(torso,new T.IcosahedronGeometry(1,0),shadow,.293*s,.084,0)
     shoulder.scale.set(.143,.19,.153)
-    const cuff=part(arms[s<0?0:1],new T.CylinderGeometry(.092,.083,.086,8),leather,0,-.36,0)
+    const cuff=part(elbows[s<0?0:1],new T.CylinderGeometry(.092,.083,.086,8),leather,0,-.13,0)
     part(cuff,new T.BoxGeometry(.044,.045,.02),brass,0,0,.085)
     part(head,new T.IcosahedronGeometry(1,0),charcoal,s*.036,-.065,.425).scale.set(.018,.012,.007)
     for(let i=0;i<3;i++){
@@ -409,6 +440,7 @@ function originalOwl(kind:string){
   }
   for(const offset of [-.032,.067])part(head,new T.BoxGeometry(.014,.081,.013),scar,-.1+offset*.39,.051+offset,.237).rotation.z=-.42
   part(ears[1],new T.TorusGeometry(.026,.007,4,9),brass,.053,-.029,.056)
+  for(const pivot of [...knees,...elbows])rigid(pivot)
   rigid(head,ears)
   rigid(torso,[...arms,...legs])
   rigid(pendant)
@@ -431,6 +463,8 @@ function originalOwl(kind:string){
       const side = i ? 1 : -1
       ears[i].rotation.x = (chasing ? -.68 : searching ? .19*Math.sin(t*7+side) : 0) + .09 * stride + side * .055 * Math.sin(t * 3)
       legs[i].rotation.x = -side * stride
+      knees[i].rotation.x=moving?Math.max(0,-side*Math.cos(travel*6.6))*(chasing?.83:.44):.07
+      elbows[i].rotation.x=-.19-(chasing?.55:0)+.16*side*stride
       if(owl) arms[i].rotation.z=side*(chasing?.81+.23*breath:.14+.08*breath)
       arms[i].rotation.x = side * stride * .72 + .045 * breath - (chasing ? .36 : 0)
     }

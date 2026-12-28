@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {createNikita,animateWalk} from './characters'
 
@@ -149,12 +150,28 @@ export function film(ending:boolean,sound:(id:string)=>void,say:(id:number)=>voi
     can.add(rim);rim.position.y=s*.156
   }
   sign(scene,'КАССА   03',14,3.38,-1.83,3)
+  const pull=new T.Mesh(new T.TorusGeometry(.025,.007,5,12),new T.MeshStandardMaterial({color:0xccc6a9,metalness:.45}))
+  pull.rotation.x=Math.PI/2;pull.position.set(0,.17,.025);can.add(pull)
+  const paper=cube(14.41,1.103,.743,.184,.016,.421,0xefe8c9)
+  paper.rotation.y=.27
   const label=sign(can,'ГАЗЯВА',0,0,.099,.183,'#fff3ce')
   label.scale.y=1.5
   const torso=hero.head.parent!
-  const phone=cube(0,0,0,.172,.31,.033,0x12141c)
+  const phone=new T.Mesh(new RoundedBoxGeometry(.172,.31,.033,2,.016),new T.MeshStandardMaterial({color:0x151921,roughness:.3,metalness:.55}))
   const screen=cube(0,0,0,.155,.282,.008,0x7ed2f7,true)
   const blue=new T.PointLight(0x84d8ff,.5,1.2)
+  const caller=document.createElement('canvas')
+  caller.width=180;caller.height=320
+  const g=caller.getContext('2d')!
+  const shade=g.createLinearGradient(0,0,0,320)
+  shade.addColorStop(0,'#274c59');shade.addColorStop(1,'#101427')
+  g.fillStyle=shade;g.fillRect(0,0,180,320)
+  g.fillStyle='white';g.textAlign='center';g.font='19px sans-serif';g.fillText('02:57',90,35)
+  g.font='bold 34px sans-serif';g.fillText('ЛЁХА',90,103)
+  g.font='16px sans-serif';g.fillText('Кордон 17',90,136)
+  for(const s of [-1,1]){g.fillStyle=s<0?'#ce3929':'#46bf78';g.beginPath();g.arc(90+s*42,256,26,0,2*Math.PI);g.fill()}
+  const face=new T.CanvasTexture(caller);face.colorSpace=T.SRGBColorSpace
+  screen.material.map=screen.material.emissiveMap=face
   phone.add(screen,blue)
   screen.position.z=-.019;blue.position.z=-.1
   hero.arms[0].add(phone)
