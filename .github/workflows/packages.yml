@@ -10,14 +10,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          ref: fca5aa5ab5a88be0b04f8b5be50697b60d3b6727
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Build and verify
         run: |
           set -eu
-          git checkout --detach HEAD^
           N=$(node -p "require('./package.json').version.split('.')[0]")
           test "$GITHUB_REF_NAME" = "publish/$N"
           echo "N=$N" >> "$GITHUB_ENV"
@@ -47,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$N" --draft Nikita-*.zip Nikita-0300* Nikita-Sky-Before-After.jpg REPORT"$N".md IPHONE.md --target "$(git rev-parse HEAD)" --title "NIKITA HORROR $N" --notes "ПК · свет, фонарь на L, рельеф поверхностей и объёмная дымка. В деле №17 — шесть улик, три встречи и четыре концовки. [Скриншоты](https://github.com/$GITHUB_REPOSITORY/tree/v$N/screenshots/v$N). [Установить на iPhone через Safari](https://dsaasdsdas.github.io/nikita-horror/) · [Инструкция](https://github.com/$GITHUB_REPOSITORY/blob/v$N/IPHONE.md). Android APK с тестовой подписью может потребовать переустановки с потерей локальных данных. Windows x64 — распакуйте весь архив и запустите Nikita$N/NIKITA.exe. Для тестеров есть отдельная сборка Admin с F8. Временный голос Никиты синтезирован. Web — для сайта с HTTPS. [Изменения и прохождение](https://github.com/$GITHUB_REPOSITORY/blob/v$N/REPORT$N.md)."
+          gh release create "v$N" --draft Nikita-*.zip REPORT"$N".md IPHONE.md --target "$(git rev-parse HEAD)" --title "NIKITA HORROR $N" --notes "ПК · свет, фонарь на L, рельеф поверхностей и объёмная дымка. В деле №17 — шесть улик, три встречи и четыре концовки. [Скриншоты](https://github.com/$GITHUB_REPOSITORY/tree/v$N/screenshots/v$N). [Установить на iPhone через Safari](https://dsaasdsdas.github.io/nikita-horror/) · [Инструкция](https://github.com/$GITHUB_REPOSITORY/blob/v$N/IPHONE.md). Android APK с тестовой подписью может потребовать переустановки с потерей локальных данных. Windows x64 — распакуйте весь архив и запустите Nikita$N/NIKITA.exe. Для тестеров есть отдельная сборка Admin с F8. Временный голос Никиты синтезирован. Web — для сайта с HTTPS. [Изменения и прохождение](https://github.com/$GITHUB_REPOSITORY/blob/v$N/REPORT$N.md)."
 
   android:
     needs: release
@@ -55,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          ref: fca5aa5ab5a88be0b04f8b5be50697b60d3b6727
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -67,7 +66,6 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: |
-          git checkout --detach HEAD^
           npm ci
           npm run build
           mkdir -p android/app/src/main/assets
