@@ -1,0 +1,18 @@
+name: Attach v25 test results
+on:
+  push:
+    branches: ['reports/25']
+permissions:
+  contents: write
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'a4cea86bf76ecc2587599dc82ed0bc59e3f8104752f8f6fa538da19cacb887a1  Nikita-25-Screenshots.zip' | sha256sum -c -
+          unzip -tq Nikita-25-Screenshots.zip
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v25" --jq .object.sha)" = fca5aa5ab5a88be0b04f8b5be50697b60d3b6727
+          gh release upload v25 Nikita-25-Screenshots.zip QA25.md
+        env:
+          GH_TOKEN: ${{ github.token }}
